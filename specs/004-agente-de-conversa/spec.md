@@ -51,7 +51,7 @@ Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovaç�
 
 - O modelo de IA só interpreta a mensagem (intenção, serviço, data, hora). Quem decide e consulta a agenda é o código, com regras fixas
 - A conversa expira após 2 horas sem resposta e recomeça do zero
-- Nome do cliente vem do perfil do WhatsApp; o agente pergunta só se não houver
+- Nome do cliente vem do perfil do WhatsApp; se não houver, o evento usa "Cliente" e o telefone
 - Camada gratuita do Gemini: com algumas centenas de conversas por mês, o uso fica muito abaixo dos limites diários
 
 ## Checklist de revisão da spec
