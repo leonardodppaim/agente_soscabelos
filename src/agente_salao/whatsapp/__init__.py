@@ -63,6 +63,32 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
     return mensagens
 
 
+def extrair_falhas_de_entrega(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Status de entrega com falha (a Meta aceita o envio e só depois avisa que falhou)."""
+    falhas: list[dict[str, Any]] = []
+    for entrada in payload.get("entry", []):
+        for mudanca in entrada.get("changes", []):
+            for st in mudanca.get("value", {}).get("statuses", []):
+                if st.get("status") != "failed":
+                    continue
+                destino = str(st.get("recipient_id", ""))
+                falhas.append(
+                    {
+                        "destino_final": destino[-4:],
+                        "digitos": len(destino),
+                        "erros": [
+                            {
+                                "codigo": e.get("code"),
+                                "titulo": e.get("title"),
+                                "detalhe": (e.get("error_data") or {}).get("details"),
+                            }
+                            for e in st.get("errors", [])
+                        ],
+                    }
+                )
+    return falhas
+
+
 def criar_canal(cfg: Configuracoes) -> CanalMensagens:
     if cfg.canal == "meta":
         from .meta import MetaCloudAPI

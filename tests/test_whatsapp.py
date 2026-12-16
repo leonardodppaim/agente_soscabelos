@@ -91,3 +91,42 @@ def test_webhook_entrega_celular_com_nono_digito():
     )
     [m] = extrair_mensagens(p)
     assert m.contato == "5511988887777" and m.nome_perfil == "Maria"
+
+
+def test_extrai_falha_de_entrega_sem_expor_o_numero():
+    from agente_salao.whatsapp import extrair_falhas_de_entrega
+
+    payload = {
+        "entry": [
+            {
+                "changes": [
+                    {
+                        "value": {
+                            "statuses": [
+                                {"status": "delivered", "recipient_id": "5541999990000"},
+                                {
+                                    "status": "failed",
+                                    "recipient_id": "5541999990000",
+                                    "errors": [
+                                        {
+                                            "code": 131026,
+                                            "title": "Message undeliverable",
+                                            "error_data": {"details": "x"},
+                                        }
+                                    ],
+                                },
+                            ]
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+    falhas = extrair_falhas_de_entrega(payload)
+    assert falhas == [
+        {
+            "destino_final": "0000",
+            "digitos": 13,
+            "erros": [{"codigo": 131026, "titulo": "Message undeliverable", "detalhe": "x"}],
+        }
+    ]
