@@ -5,7 +5,7 @@ import json
 import httpx
 
 from agente_salao.whatsapp import assinatura_valida, extrair_mensagens
-from agente_salao.whatsapp.meta import MetaCloudAPI
+from agente_salao.whatsapp.meta import MetaCloudAPI, normalizar_celular_br
 
 
 def assinar(corpo: bytes, segredo: str = "segredo") -> str:
@@ -75,3 +75,10 @@ def test_envio_de_texto_e_modelo():
     assert pedidos[0]["to"] == "5511988887777" and pedidos[0]["text"]["body"] == "Olá"
     assert pedidos[1]["template"]["name"] == "lembrete_agendamento"
     assert pedidos[1]["template"]["components"][0]["parameters"][1]["text"] == "Corte"
+
+
+def test_celular_brasileiro_sem_nono_digito_recebe_o_9():
+    assert normalizar_celular_br("551188887777") == "5511988887777"
+    assert normalizar_celular_br("5511988887777") == "5511988887777"
+    assert normalizar_celular_br("551133334444") == "551133334444"  # fixo fica igual
+    assert normalizar_celular_br("14155550100") == "14155550100"
