@@ -24,6 +24,12 @@ def assinatura_valida(corpo: bytes, cabecalho: str | None, app_secret: str) -> b
     return hmac.compare_digest(esperado, cabecalho.removeprefix("sha256="))
 
 
+def _normalizar(numero: str) -> str:
+    from .meta import normalizar_celular_br
+
+    return normalizar_celular_br(numero)
+
+
 def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
     """Lê o payload do webhook. Ignora status de entrega e outros eventos."""
     mensagens: list[MensagemRecebida] = []
@@ -37,9 +43,10 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
                     if c.get(chave):
                         nomes[c[chave]] = nome
             for m in valor.get("messages", []):
-                contato = m.get("from") or m.get("from_user_id") or ""
-                if not contato:
+                original = m.get("from") or m.get("from_user_id") or ""
+                if not original:
                     continue
+                contato = _normalizar(original) if original.isdigit() else original
                 tipo = m.get("type", "")
                 texto = m.get("text", {}).get("body", "") if tipo == "text" else ""
                 if tipo == "button":
@@ -50,7 +57,7 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
                         contato=contato,
                         texto=texto.strip(),
                         tipo=tipo,
-                        nome_perfil=nomes.get(contato, ""),
+                        nome_perfil=nomes.get(original, ""),
                     )
                 )
     return mensagens

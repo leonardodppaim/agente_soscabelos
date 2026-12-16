@@ -82,3 +82,12 @@ def test_celular_brasileiro_sem_nono_digito_recebe_o_9():
     assert normalizar_celular_br("5511988887777") == "5511988887777"
     assert normalizar_celular_br("551133334444") == "551133334444"  # fixo fica igual
     assert normalizar_celular_br("14155550100") == "14155550100"
+
+
+def test_webhook_entrega_celular_com_nono_digito():
+    p = payload(
+        [{"from": "551188887777", "id": "c", "type": "text", "text": {"body": "oi"}}],
+        [{"wa_id": "551188887777", "profile": {"name": "Maria"}}],
+    )
+    [m] = extrair_mensagens(p)
+    assert m.contato == "5511988887777" and m.nome_perfil == "Maria"
