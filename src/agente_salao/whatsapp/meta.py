@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -10,6 +11,16 @@ log = logging.getLogger(__name__)
 
 class ErroEnvioWhatsApp(Exception):
     pass
+
+
+def normalizar_celular_br(numero: str) -> str:
+    """O webhook da Meta entrega celulares brasileiros sem o nono dígito (55 + DDD + 8 dígitos).
+
+    Enviar para esse formato falha com o número de teste (erro 131030, destinatário fora da
+    lista permitida), porque a lista guarda o número com o 9. Aqui o 9 é recolocado.
+    """
+    m = re.fullmatch(r"55(\d{2})([6-9]\d{7})", numero)
+    return f"55{m.group(1)}9{m.group(2)}" if m else numero
 
 
 class MetaCloudAPI:
@@ -32,7 +43,9 @@ class MetaCloudAPI:
     @staticmethod
     def _destino(contato: str) -> dict[str, str]:
         # Telefone (só dígitos) vai em "to"; identificador de usuário da Meta vai em "recipient".
-        return {"to": contato} if contato.isdigit() else {"recipient": contato}
+        return (
+            {"to": normalizar_celular_br(contato)} if contato.isdigit() else {"recipient": contato}
+        )
 
     def _enviar(self, corpo: dict[str, Any]) -> None:
         resp = self.http.post(self.url, json={"messaging_product": "whatsapp", **corpo})

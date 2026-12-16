@@ -72,13 +72,24 @@ perguntar() {  # variavel_env pergunta
 PHONE_ID="$(perguntar WHATSAPP_PHONE_NUMBER_ID "ID do número de telefone do WhatsApp (Phone number ID)")"
 CAL_ID="$(perguntar GOOGLE_CALENDAR_ID "ID da agenda do Google do salão")"
 DONO="$(perguntar TELEFONE_DONO "Telefone do dono, só dígitos com 55 e DDD (ex.: 5511999999999)")"
+WABA_ID="$(perguntar WHATSAPP_WABA_ID "ID da conta do WhatsApp Business (WABA ID)")"
 AMBIENTE="${AMBIENTE:-teste}"
 
 echo "==> Implantando no Cloud Run (leva alguns minutos)"
 gcloud run deploy "$SERVICO" --source . --region "$REGIAO" --service-account "$SA" \
   --allow-unauthenticated --max-instances 1 --memory 512Mi \
-  --set-env-vars "AMBIENTE=$AMBIENTE,CALENDARIO=google,CANAL=meta,INTERPRETADOR=gemini,ARMAZENAMENTO=firestore,FIRESTORE_PROJETO=$PROJETO,GOOGLE_CALENDAR_ID=$CAL_ID,WHATSAPP_PHONE_NUMBER_ID=$PHONE_ID,TELEFONE_DONO=$DONO" \
+  --set-env-vars "AMBIENTE=$AMBIENTE,CALENDARIO=google,CANAL=meta,INTERPRETADOR=gemini,ARMAZENAMENTO=firestore,FIRESTORE_PROJETO=$PROJETO,GOOGLE_CALENDAR_ID=$CAL_ID,WHATSAPP_PHONE_NUMBER_ID=$PHONE_ID,TELEFONE_DONO=$DONO,WHATSAPP_WABA_ID=$WABA_ID" \
   --set-secrets "WHATSAPP_TOKEN=whatsapp-token:latest,WHATSAPP_APP_SECRET=whatsapp-app-secret:latest,WHATSAPP_VERIFY_TOKEN=whatsapp-verify-token:latest,GEMINI_API_KEY=gemini-api-key:latest,TAREFA_TOKEN=tarefa-token:latest"
+
+echo "==> Inscrevendo a conta do WhatsApp no app (sem isso a Meta não envia as mensagens)"
+if [[ -n "$WABA_ID" ]]; then
+  TOKEN_WA="$(gcloud secrets versions access latest --secret=whatsapp-token)"
+  curl -s -X POST "https://graph.facebook.com/v24.0/$WABA_ID/subscribed_apps" \
+    -H "Authorization: Bearer $TOKEN_WA"; echo
+  unset TOKEN_WA
+else
+  echo "  WABA ID não informado: inscrição pulada."
+fi
 
 URL="$(gcloud run services describe "$SERVICO" --region "$REGIAO" --format='value(status.url)')"
 TAREFA="$(gcloud secrets versions access latest --secret=tarefa-token)"

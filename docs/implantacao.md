@@ -47,7 +47,7 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    cd agente_soscabelos
    PROJETO=ID-DO-PROJETO bash scripts/implantar.sh
    ```
-3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria a rotina de lembretes. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda e telefone do dono.
+3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria a rotina de lembretes. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda, telefone do dono e ID da conta do WhatsApp Business (WABA ID).
 4. No fim, ele mostra a **URL de callback** e o **token de verificação**.
 
 ## 6. Ligar o webhook e publicar o app (10 min)
@@ -60,6 +60,8 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - categoria e ícone do app
    Depois, ative **Publicado** (ou clique em **Publique seu app**).
 4. Mande "oi" de um dos números verificados para o número de teste. O agente deve responder.
+
+Se não responder, rode `PROJETO=ID-DO-PROJETO bash scripts/diagnosticar.sh` e veja o que aparece. O script de implantação já inscreve a conta do WhatsApp no app (`subscribed_apps`), desde que você informe o **ID da conta do WhatsApp Business**, que aparece em Configuração da API.
 
 ### Comandos úteis no Cloud Shell
 
