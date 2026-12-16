@@ -11,7 +11,7 @@
 
 ## Checagem da constituição
 
-- [x] Nunca marcar dois clientes no mesmo horário
+- [x] Nunca marcar mais clientes no mesmo horário do que o serviço permite (padrão: um por vez; atendimento simultâneo só nos serviços em que o dono liberar)
 - [x] O Google Calendar é a fonte da verdade da agenda
 - [x] O agente nunca confirma nada que não esteja na agenda; na dúvida, passa para um humano
 - [x] Dados de clientes protegidos conforme a LGPD

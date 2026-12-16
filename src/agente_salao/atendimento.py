@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from .agente.agente import AJUDA_DONO, fmt_hora
+from .agente.interpretador import identificar_servico
 from .agente.textos import data_por_extenso
 from .dominio import Conversa, MensagemRecebida
 
@@ -80,5 +81,35 @@ def executar_comando_dono(agente: Agente, texto: str) -> None:
         agente.processar(
             MensagemRecebida(id="", contato=dono, texto=pedido.strip() or "quero marcar")
         )
+    elif cmd == "#servicos":
+        linhas = []
+        for sv in agente.config.servicos:
+            simult = (
+                "um por vez"
+                if sv.max_simultaneos == 1
+                else f"até {sv.max_simultaneos} ao mesmo tempo"
+            )
+            linhas.append(f"- {sv.nome} ({sv.id}): {sv.duracao_min} min, {simult}")
+        responder("Serviços:\n" + "\n".join(linhas))
+    elif cmd == "#simultaneo":
+        partes = resto.rsplit(maxsplit=1)
+        servicos = agente.config.servicos
+        sid = identificar_servico(partes[0], servicos) if len(partes) == 2 else None
+        if not sid or not partes[1].isdigit() or not 1 <= int(partes[1]) <= 10:
+            nomes = ", ".join(sv.id for sv in servicos)
+            responder(f"Use: #simultaneo <serviço> <número de 1 a 10>\nServiços: {nomes}")
+            return
+        n = int(partes[1])
+        novos = [
+            sv.model_copy(update={"max_simultaneos": n}) if sv.id == sid else sv for sv in servicos
+        ]
+        agente.config = agente.config.model_copy(update={"servicos": novos})
+        agente.repo.salvar_configuracao(agente.config)
+        agente.repo.registrar_auditoria("alterou_simultaneo", {"servico": sid, "max": n})
+        nome = agente.config.servico(sid).nome
+        if n == 1:
+            responder(f"Pronto: {nome} volta a ser um cliente por vez.")
+        else:
+            responder(f"Pronto: {nome} agora aceita até {n} clientes ao mesmo tempo.")
     else:
         responder("Comando não reconhecido.\n" + AJUDA_DONO)

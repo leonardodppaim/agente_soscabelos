@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 
 from ..armazenamento import Repositorio
 from ..calendario import Calendario
-from ..disponibilidade import conflita, horarios_livres, janela_do_dia
+from ..disponibilidade import cabe, horarios_livres, janela_do_dia, ocupacoes_de
 from ..dominio import (
     Agendamento,
     ConfiguracaoSalao,
@@ -39,6 +39,8 @@ AJUDA_DONO = (
     "#devolver <telefone> — devolve a conversa ao agente\n"
     "#responder <telefone>: <texto> — responde ao cliente\n"
     "#marcar <telefone> <nome>: <pedido> — marca para um cliente (continue a conversa aqui)\n"
+    "#servicos — lista serviços, duração e atendimentos simultâneos\n"
+    "#simultaneo <serviço> <número> — clientes ao mesmo tempo (1 = um por vez)\n"
     "#ajuda — esta lista"
 )
 
@@ -264,10 +266,21 @@ class Agente:
         else:
             self._oferecer(t, servico, hoje, periodo=i.periodo, procurar_dias=True, hora=i.hora)
 
-    def _livres_no_dia(self, servico: Servico, dia: date) -> list[datetime]:
+    def _livres_no_dia(
+        self, servico: Servico, dia: date, ignorar: str | None = None
+    ) -> list[datetime]:
         ini, fim = janela_do_dia(self.config, dia)
-        ocupados = self.cal.ocupados(ini, fim) if self.config.faixas(dia) else []
-        return horarios_livres(self.config, servico, ocupados, dia, self.relogio.agora())
+        if not self.config.faixas(dia):
+            return []
+        ocupacoes = ocupacoes_de(self.config, self.cal.sobrepostos(ini, fim))
+        if ignorar:
+            ocupacoes = [o for o in ocupacoes if o.id_evento != ignorar]
+        return horarios_livres(self.config, servico, ocupacoes, dia, self.relogio.agora())
+
+    @staticmethod
+    def _remarcando(t: Turno) -> str | None:
+        c = t.conversa
+        return c.alvo_evento if c.acao == "remarcar" else None
 
     @staticmethod
     def _filtrar_periodo(horas: list[datetime], periodo: str | None) -> list[datetime]:
@@ -292,7 +305,9 @@ class Agente:
         dias = DIAS_BUSCA if procurar_dias else 1
         for k in range(dias):
             d = dia + timedelta(days=k)
-            livres = self._filtrar_periodo(self._livres_no_dia(servico, d), periodo)
+            livres = self._filtrar_periodo(
+                self._livres_no_dia(servico, d, self._remarcando(t)), periodo
+            )
             if hora:
                 livres = [h for h in livres if h.time() == hora] or livres
             if perto_de:
@@ -330,7 +345,7 @@ class Agente:
             self._fluxo_marcar(t, i, acao=t.conversa.acao or "marcar")
             return
         desejado = datetime.combine(dia, i.hora, self.config.tz)
-        livres = self._livres_no_dia(servico, dia)
+        livres = self._livres_no_dia(servico, dia, self._remarcando(t))
         if desejado in livres:
             self._pedir_confirmacao(t, desejado)
         else:
@@ -385,12 +400,12 @@ class Agente:
         inicio = datetime.fromisoformat(c.escolhido)
         fim = inicio + timedelta(minutes=servico.duracao_min)
         with _trava_agenda:
-            ocupados = self.cal.ocupados(inicio, fim)
+            ocupacoes = ocupacoes_de(self.config, self.cal.sobrepostos(inicio, fim))
             if c.acao == "remarcar" and c.alvo_evento:
-                atual = self.cal.obter(c.alvo_evento)
-                if atual:
-                    ocupados = [o for o in ocupados if o != (atual.inicio, atual.fim)]
-            if conflita(inicio, fim, ocupados) or inicio < self.relogio.agora():
+                ocupacoes = [o for o in ocupacoes if o.id_evento != c.alvo_evento]
+            if not cabe(inicio, fim, servico.max_simultaneos, ocupacoes) or (
+                inicio < self.relogio.agora()
+            ):
                 c.escolhido = None
                 self._oferecer(
                     t,

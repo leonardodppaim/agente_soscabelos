@@ -42,7 +42,7 @@ Conversa (ver [domínio](../../docs/sdd/03-dominio.md))
 
 Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovação desta spec.
 
-- Comandos do dono, enviados do telefone pessoal dele para o número do salão: `#assumir <telefone>`, `#devolver <telefone>`, `#responder <telefone>: <texto>`, `#agenda` (horários de hoje e amanhã), `#marcar <telefone> <nome>: <pedido>`, `#ajuda`
+- Comandos do dono, enviados do telefone pessoal dele para o número do salão: `#assumir <telefone>`, `#devolver <telefone>`, `#responder <telefone>: <texto>`, `#agenda` (horários de hoje e amanhã), `#marcar <telefone> <nome>: <pedido>`, `#servicos`, `#simultaneo <serviço> <número>`, `#ajuda`
 - Com o número do salão na API oficial, o dono responde pelos comandos acima. A Meta oferece a coexistência (app WhatsApp Business e API no mesmo número), que pode substituir o `#responder` depois
 - Agendamentos de balcão: o dono cria o evento direto no Google Calendar; o sistema respeita, como qualquer evento
 

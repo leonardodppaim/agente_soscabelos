@@ -60,6 +60,13 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
 
 Edite `config/salao.yaml` (nome, serviços, durações, preços e horários) e rode o passo 5 de novo para publicar. O telefone do dono não fica no arquivo: vem do script.
 
+Atendimento simultâneo: o dono ajusta pelo WhatsApp, sem reimplantar, mandando do telefone dele para o número do salão:
+- `#servicos` mostra cada serviço e quantos clientes aceita ao mesmo tempo;
+- `#simultaneo coloracao 2` libera até 2 clientes ao mesmo tempo na coloração;
+- `#simultaneo coloracao 1` volta para um por vez.
+
+Depois da primeira mudança pelo WhatsApp, a configuração gravada no Firestore passa a valer no lugar do arquivo.
+
 ## Depois: produção com o número do salão
 
 Quando os testes estiverem bons:

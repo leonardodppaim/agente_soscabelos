@@ -1,7 +1,7 @@
 from datetime import date
 
 from agente_salao.configuracao import ler_configuracao
-from agente_salao.disponibilidade import horarios_livres
+from agente_salao.disponibilidade import Ocupacao, cabe, horarios_livres
 
 from .conftest import EXEMPLO, dt
 
@@ -24,7 +24,7 @@ def test_antecedencia_minima_de_uma_hora():
 
 
 def test_evento_na_agenda_ocupa_o_periodo():
-    ocupados = [(dt(13, 9, 30), dt(13, 10, 30))]
+    ocupados = [Ocupacao(dt(13, 9, 30), dt(13, 10, 30))]
     livres = horarios_livres(CONFIG, CORTE, ocupados, date(2027, 1, 13), dt(12, 10))
     assert dt(13, 9) not in livres  # 9:00–9:45 conflita
     assert dt(13, 9, 45) not in livres
@@ -37,3 +37,29 @@ def test_salao_fechado_nao_oferece_nada():
 
 def test_horizonte_maximo():
     assert horarios_livres(CONFIG, CORTE, [], date(2027, 3, 2), dt(12, 10)) == []
+
+
+# --- atendimento simultâneo ---------------------------------------------------
+
+
+def test_servico_simultaneo_aceita_ate_o_limite():
+    um = [Ocupacao(dt(13, 14), dt(13, 16), limite=2)]
+    assert cabe(dt(13, 14), dt(13, 16), 2, um)
+    dois = um + [Ocupacao(dt(13, 15), dt(13, 17), limite=2)]
+    assert not cabe(dt(13, 15), dt(13, 16), 2, dois)
+    assert cabe(dt(13, 16), dt(13, 18), 2, dois)  # às 16h só sobra um
+
+
+def test_servico_exclusivo_nao_entra_em_simultaneo():
+    colora = [Ocupacao(dt(13, 14), dt(13, 16), limite=2)]
+    assert not cabe(dt(13, 14, 30), dt(13, 15, 15), 1, colora)
+
+
+def test_evento_manual_e_sempre_exclusivo():
+    manual = [Ocupacao(dt(13, 14), dt(13, 15), limite=1)]
+    assert not cabe(dt(13, 14), dt(13, 16), 3, manual)
+
+
+def test_menor_limite_entre_os_sobrepostos_vale():
+    ocup = [Ocupacao(dt(13, 14), dt(13, 16), limite=3), Ocupacao(dt(13, 14), dt(13, 16), limite=2)]
+    assert not cabe(dt(13, 14), dt(13, 15), 3, ocup)

@@ -18,6 +18,7 @@ class Servico(BaseModel):
     duracao_min: int = Field(gt=0)
     preco: float | None = None
     sinonimos: list[str] = []
+    max_simultaneos: int = Field(default=1, ge=1, le=10)
 
 
 class Faixa(BaseModel):
