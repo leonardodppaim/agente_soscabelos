@@ -1,0 +1,46 @@
+# Domínio e dados — Agente de Agendamento do Salão
+
+## Domínio e dados
+
+### Entidades principais
+
+- Cliente (nome, telefone)
+- Profissional (nome, agenda do Google, serviços que faz, horários de trabalho)
+- Serviço (nome, duração, preço)
+- Agendamento (cliente, profissional, serviço, início, fim, status, id do evento no Google)
+- Conversa (telefone, mensagens, estado, atendida por humano?)
+- Configuração do salão (horário de funcionamento, regras de antecedência)
+
+### Relacionamentos
+
+- Cliente 1—N Agendamento
+- Profissional 1—N Agendamento
+- Serviço 1—N Agendamento
+- Profissional N—N Serviço
+- Cliente 1—N Conversa
+
+### Ciclos de vida
+
+- Agendamento: pendente → confirmado → concluído | cancelado | falta
+- Conversa: com o agente → com humano → encerrada
+
+### Glossário
+
+- Encaixe: horário marcado fora da grade normal
+- Falta (no-show): cliente não compareceu
+
+### Dados existentes e migração
+
+Importar agenda atual do salão (Google Calendar ou papel?) e lista de clientes, se houver
+
+## Onde cada entidade fica guardada
+
+| Entidade | Onde fica | Observação |
+|---|---|---|
+| Agendamento | Google Calendar (evento) | Campos extras (cliente, serviço, status) nas propriedades privadas do evento |
+| Profissional | Configuração do salão | Um único profissional (o dono) no MVP |
+| Serviço | Firestore | |
+| Configuração do salão | Firestore | |
+| Cliente | Firestore | Nome e telefone; exclusão a pedido do titular |
+| Conversa | Firestore | Estado da conversa, "atendida por humano", últimas mensagens |
+| Log de auditoria | Firestore | Quem criou, mudou ou cancelou cada agendamento |
