@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import httpx
+
+log = logging.getLogger(__name__)
+
+
+class ErroEnvioWhatsApp(Exception):
+    pass
+
+
+class MetaCloudAPI:
+    def __init__(
+        self,
+        token: str,
+        phone_number_id: str,
+        versao: str = "v24.0",
+        idioma_modelo: str = "pt_BR",
+        cliente: httpx.Client | None = None,
+    ) -> None:
+        if not token or not phone_number_id:
+            raise ValueError("WHATSAPP_TOKEN e WHATSAPP_PHONE_NUMBER_ID são obrigatórios")
+        self.url = f"https://graph.facebook.com/{versao}/{phone_number_id}/messages"
+        self.idioma = idioma_modelo
+        self.http = cliente or httpx.Client(
+            timeout=15, headers={"Authorization": f"Bearer {token}"}
+        )
+
+    @staticmethod
+    def _destino(contato: str) -> dict[str, str]:
+        # Telefone (só dígitos) vai em "to"; identificador de usuário da Meta vai em "recipient".
+        return {"to": contato} if contato.isdigit() else {"recipient": contato}
+
+    def _enviar(self, corpo: dict[str, Any]) -> None:
+        resp = self.http.post(self.url, json={"messaging_product": "whatsapp", **corpo})
+        if resp.status_code >= 400:
+            log.error("Falha ao enviar WhatsApp: %s %s", resp.status_code, resp.text)
+            raise ErroEnvioWhatsApp(resp.text)
+
+    def enviar_texto(self, contato: str, texto: str) -> None:
+        self._enviar({**self._destino(contato), "type": "text", "text": {"body": texto}})
+
+    def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None:
+        self._enviar(
+            {
+                **self._destino(contato),
+                "type": "template",
+                "template": {
+                    "name": nome,
+                    "language": {"code": self.idioma},
+                    "components": [
+                        {
+                            "type": "body",
+                            "parameters": [{"type": "text", "text": p} for p in parametros],
+                        }
+                    ],
+                },
+            }
+        )

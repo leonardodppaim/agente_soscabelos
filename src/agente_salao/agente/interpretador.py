@@ -1,0 +1,205 @@
+"""Interpretação da mensagem do cliente: o modelo de IA só extrai a intenção e os dados.
+
+Quem decide e consulta a agenda é o código do agente (constituição: o agente nunca confirma
+nada que não esteja na agenda).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from dataclasses import dataclass
+from datetime import date, time
+from typing import Any, Protocol
+
+import httpx
+
+from ..dominio import Interpretacao, Servico
+from .textos import extrair_data, extrair_hora, extrair_periodo, normalizar
+
+log = logging.getLogger(__name__)
+
+INTENCOES = [
+    "marcar",
+    "remarcar",
+    "cancelar",
+    "consultar",
+    "confirmar",
+    "negar",
+    "escolher_opcao",
+    "falar_com_humano",
+    "saudacao",
+    "outro",
+]
+
+
+@dataclass
+class Contexto:
+    hoje: date
+    estado: str
+    servicos: list[Servico]
+    qtd_opcoes: int = 0
+
+
+class Interpretador(Protocol):
+    def interpretar(self, texto: str, contexto: Contexto) -> Interpretacao: ...
+
+
+def identificar_servico(texto: str, servicos: list[Servico]) -> str | None:
+    t = normalizar(texto)
+    for s in servicos:
+        for termo in [s.nome, s.id, *s.sinonimos]:
+            if re.search(rf"\b{re.escape(normalizar(termo))}\b", t):
+                return s.id
+    return None
+
+
+class InterpretadorRegras:
+    """Interpretação por palavras-chave. Usada nos testes e como reserva se o Gemini falhar."""
+
+    def interpretar(self, texto: str, contexto: Contexto) -> Interpretacao:
+        t = normalizar(texto).strip()
+        r = Interpretacao(
+            servico=identificar_servico(texto, contexto.servicos),
+            data=extrair_data(texto, contexto.hoje),
+            hora=extrair_hora(texto),
+            periodo=extrair_periodo(texto),
+        )
+        palavras = set(re.findall(r"[a-z0-9]+", t))
+        if re.search(r"\b(atendente|humano|pessoa|falar com (alguem|voce|o dono|a dona))\b", t):
+            r.intencao = "falar_com_humano"
+        elif re.search(r"\b(desmarcar|cancelar|cancela|cancelo|nao vou poder)\b", t):
+            r.intencao = "cancelar"
+        elif re.search(r"\b(remarcar|reagendar|mudar|trocar|outro horario)\b", t):
+            r.intencao = "remarcar"
+        elif re.search(r"\b(meus horarios|meu horario|tenho horario|quando e meu|marcado)\b", t):
+            r.intencao = "consultar"
+        elif contexto.qtd_opcoes and re.fullmatch(r"(opcao )?\d", t) and 1 <= int(t[-1]) <= 9:
+            r.intencao, r.opcao = "escolher_opcao", int(t[-1])
+        elif re.fullmatch(r"(oi+|ola|bom dia|boa tarde|boa noite|opa|e ai|eai)\W*", t):
+            r.intencao = "saudacao"
+        elif t.startswith("sim") or (
+            len(palavras) <= 4
+            and palavras
+            & {
+                "confirmo",
+                "confirmar",
+                "pode",
+                "isso",
+                "ok",
+                "vou",
+                "beleza",
+                "fechado",
+                "certo",
+                "s",
+                "confirmado",
+            }
+        ):
+            r.intencao = "confirmar"
+        elif t.startswith("nao") or (len(palavras) <= 3 and palavras & {"n", "negativo"}):
+            r.intencao = "negar"
+        elif re.search(r"\b(marcar|agendar|horario|vaga|disponivel|atende)\b", t) or r.servico:
+            r.intencao = "marcar"
+        elif r.data or r.hora or r.periodo:
+            r.intencao = "marcar"
+        elif palavras & {"oi", "ola", "opa", "eai"}:
+            r.intencao = "saudacao"
+        else:
+            r.intencao, r.confianca = "outro", 0.0
+        return r
+
+
+ESQUEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "intencao": {"type": "STRING", "enum": INTENCOES},
+        "servico": {"type": "STRING", "nullable": True},
+        "data": {"type": "STRING", "nullable": True, "description": "AAAA-MM-DD"},
+        "hora": {"type": "STRING", "nullable": True, "description": "HH:MM, 24 horas"},
+        "periodo": {"type": "STRING", "nullable": True, "enum": ["manha", "tarde", "noite"]},
+        "opcao": {"type": "INTEGER", "nullable": True},
+        "confianca": {"type": "NUMBER"},
+    },
+    "required": ["intencao", "confianca"],
+}
+
+
+class GeminiInterpretador:
+    URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
+
+    def __init__(
+        self,
+        api_key: str,
+        modelo: str,
+        reserva: Interpretador | None = None,
+        cliente: httpx.Client | None = None,
+    ) -> None:
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY não configurada")
+        self.url = self.URL.format(modelo=modelo)
+        self.http = cliente or httpx.Client(timeout=20, headers={"x-goog-api-key": api_key})
+        self.reserva = reserva or InterpretadorRegras()
+        self.ultimo_pedido: dict[str, Any] | None = None
+
+    def _instrucoes(self, ctx: Contexto) -> str:
+        servicos = ", ".join(f"{s.id} ({s.nome})" for s in ctx.servicos)
+        return (
+            "Você interpreta mensagens de clientes de um salão de beleza no WhatsApp. "
+            "Não responda ao cliente: devolva só o JSON pedido.\n"
+            f"Hoje é {ctx.hoje.isoformat()} ({ctx.hoje.strftime('%A')}), fuso America/Sao_Paulo.\n"
+            f"Serviços (use o id): {servicos}.\n"
+            f"Estado da conversa: {ctx.estado}. Opções de horário oferecidas: {ctx.qtd_opcoes}.\n"
+            "Intenções: marcar, remarcar, cancelar, consultar (ver horários marcados), "
+            "confirmar (sim), negar (não), escolher_opcao (escolheu uma das opções numeradas; "
+            "preencha opcao), falar_com_humano, saudacao, outro.\n"
+            "Converta datas relativas (amanhã, sexta) para AAAA-MM-DD e horas para HH:MM. "
+            "confianca de 0 a 1; use menos de 0.5 quando não tiver certeza."
+        )
+
+    def interpretar(self, texto: str, contexto: Contexto) -> Interpretacao:
+        corpo = {
+            "systemInstruction": {"parts": [{"text": self._instrucoes(contexto)}]},
+            "contents": [{"role": "user", "parts": [{"text": texto}]}],
+            "generationConfig": {
+                "temperature": 0,
+                "responseMimeType": "application/json",
+                "responseSchema": ESQUEMA,
+            },
+        }
+        self.ultimo_pedido = corpo
+        try:
+            resp = self.http.post(self.url, json=corpo)
+            resp.raise_for_status()
+            bruto = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+            return self._converter(json.loads(bruto), contexto)
+        except Exception:  # noqa: BLE001 - qualquer falha cai na reserva por regras
+            log.exception("Falha no Gemini; usando interpretação por regras")
+            return self.reserva.interpretar(texto, contexto)
+
+    @staticmethod
+    def _converter(d: dict[str, Any], ctx: Contexto) -> Interpretacao:
+        ids = {s.id for s in ctx.servicos}
+
+        def _data(v: str | None) -> date | None:
+            try:
+                return date.fromisoformat(v) if v else None
+            except ValueError:
+                return None
+
+        def _hora(v: str | None) -> time | None:
+            try:
+                return time.fromisoformat(v) if v else None
+            except ValueError:
+                return None
+
+        intencao = d.get("intencao") if d.get("intencao") in INTENCOES else "outro"
+        return Interpretacao(
+            intencao=intencao,
+            servico=d.get("servico") if d.get("servico") in ids else None,
+            data=_data(d.get("data")),
+            hora=_hora(d.get("hora")),
+            periodo=d.get("periodo"),
+            opcao=d.get("opcao"),
+            confianca=float(d.get("confianca", 0)),
+        )

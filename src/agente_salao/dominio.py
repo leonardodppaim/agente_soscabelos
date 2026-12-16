@@ -1,0 +1,136 @@
+"""Entidades do domínio (ver docs/sdd/03-dominio.md)."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime, time
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, Field, field_validator
+
+DIAS = ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"]
+
+
+class Servico(BaseModel):
+    id: str
+    nome: str
+    duracao_min: int = Field(gt=0)
+    preco: float | None = None
+    sinonimos: list[str] = []
+
+
+class Faixa(BaseModel):
+    inicio: time
+    fim: time
+
+    @field_validator("fim")
+    @classmethod
+    def _fim_depois(cls, v: time, info: Any) -> time:
+        inicio = info.data.get("inicio")
+        if inicio and v <= inicio:
+            raise ValueError("o fim da faixa deve ser depois do início")
+        return v
+
+
+class ConfiguracaoSalao(BaseModel):
+    nome: str
+    fuso: str = "America/Sao_Paulo"
+    telefone_dono: str = ""
+    servicos: list[Servico] = Field(min_length=1)
+    horario_funcionamento: dict[str, list[Faixa]]
+    intervalo_minutos: int = 15
+    antecedencia_minima_min: int = 60
+    horizonte_dias: int = 30
+    antecedencia_cancelamento_horas: int = 2
+    horas_lembrete: int = 24
+
+    @field_validator("horario_funcionamento")
+    @classmethod
+    def _dias_validos(cls, v: dict[str, list[Faixa]]) -> dict[str, list[Faixa]]:
+        invalidos = set(v) - set(DIAS)
+        if invalidos:
+            raise ValueError(f"dias inválidos: {sorted(invalidos)}; use {DIAS}")
+        return v
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.fuso)
+
+    def faixas(self, dia: date) -> list[Faixa]:
+        return self.horario_funcionamento.get(DIAS[dia.weekday()], [])
+
+    def servico(self, servico_id: str) -> Servico | None:
+        return next((s for s in self.servicos if s.id == servico_id), None)
+
+
+@dataclass
+class Agendamento:
+    id_evento: str
+    inicio: datetime
+    fim: datetime
+    titulo: str = ""
+    telefone: str = ""
+    nome_cliente: str = ""
+    servico_id: str = ""
+    status: str = "confirmado"
+    lembrete_enviado: bool = False
+    criado_pelo_agente: bool = False
+
+
+@dataclass
+class NovoAgendamento:
+    inicio: datetime
+    fim: datetime
+    telefone: str
+    nome_cliente: str
+    servico: Servico
+
+
+@dataclass
+class MensagemRecebida:
+    id: str
+    contato: str
+    texto: str
+    tipo: str = "text"
+    nome_perfil: str = ""
+
+
+@dataclass
+class Interpretacao:
+    intencao: str = "outro"
+    servico: str | None = None
+    data: date | None = None
+    hora: time | None = None
+    periodo: str | None = None
+    opcao: int | None = None
+    confianca: float = 1.0
+
+
+@dataclass
+class Conversa:
+    contato: str
+    estado: str = "livre"  # livre | escolhendo_horario | confirmando | com_humano
+    acao: str | None = None  # marcar | remarcar | cancelar | lembrete
+    servico_id: str | None = None
+    opcoes: list[str] = field(default_factory=list)  # ISO datetimes oferecidos
+    escolhido: str | None = None
+    alvo_evento: str | None = None
+    falhas: int = 0
+    motivo_humano: str | None = None
+    procuracao_telefone: str | None = None
+    procuracao_nome: str | None = None
+    atualizada_em: str | None = None
+
+    def reiniciar(self) -> None:
+        contato, proc_t, proc_n = self.contato, self.procuracao_telefone, self.procuracao_nome
+        self.__init__(contato)  # type: ignore[misc]
+        self.procuracao_telefone, self.procuracao_nome = proc_t, proc_n
+
+    def para_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def de_dict(cls, d: dict[str, Any]) -> Conversa:
+        campos = cls.__dataclass_fields__
+        return cls(**{k: v for k, v in d.items() if k in campos})

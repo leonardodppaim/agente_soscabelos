@@ -1,0 +1,71 @@
+"""Módulo 003 — Integração com o WhatsApp (API oficial da Meta)."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+from typing import TYPE_CHECKING, Any, Protocol
+
+from ..dominio import MensagemRecebida
+
+if TYPE_CHECKING:
+    from ..configuracoes import Configuracoes
+
+
+class CanalMensagens(Protocol):
+    def enviar_texto(self, contato: str, texto: str) -> None: ...
+    def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None: ...
+
+
+def assinatura_valida(corpo: bytes, cabecalho: str | None, app_secret: str) -> bool:
+    if not cabecalho or not app_secret or not cabecalho.startswith("sha256="):
+        return False
+    esperado = hmac.new(app_secret.encode(), corpo, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(esperado, cabecalho.removeprefix("sha256="))
+
+
+def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
+    """Lê o payload do webhook. Ignora status de entrega e outros eventos."""
+    mensagens: list[MensagemRecebida] = []
+    for entrada in payload.get("entry", []):
+        for mudanca in entrada.get("changes", []):
+            valor = mudanca.get("value", {})
+            nomes: dict[str, str] = {}
+            for c in valor.get("contacts", []):
+                nome = c.get("profile", {}).get("name", "")
+                for chave in ("wa_id", "user_id"):
+                    if c.get(chave):
+                        nomes[c[chave]] = nome
+            for m in valor.get("messages", []):
+                contato = m.get("from") or m.get("from_user_id") or ""
+                if not contato:
+                    continue
+                tipo = m.get("type", "")
+                texto = m.get("text", {}).get("body", "") if tipo == "text" else ""
+                if tipo == "button":
+                    texto, tipo = m.get("button", {}).get("text", ""), "text"
+                mensagens.append(
+                    MensagemRecebida(
+                        id=m.get("id", ""),
+                        contato=contato,
+                        texto=texto.strip(),
+                        tipo=tipo,
+                        nome_perfil=nomes.get(contato, ""),
+                    )
+                )
+    return mensagens
+
+
+def criar_canal(cfg: Configuracoes) -> CanalMensagens:
+    if cfg.canal == "meta":
+        from .meta import MetaCloudAPI
+
+        return MetaCloudAPI(
+            token=cfg.whatsapp_token,
+            phone_number_id=cfg.whatsapp_phone_number_id,
+            versao=cfg.whatsapp_api_versao,
+            idioma_modelo=cfg.whatsapp_idioma_modelo,
+        )
+    from .fake import CanalFake
+
+    return CanalFake()

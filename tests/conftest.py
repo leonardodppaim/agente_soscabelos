@@ -1,0 +1,56 @@
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from agente_salao.agente.agente import Agente
+from agente_salao.agente.interpretador import InterpretadorRegras
+from agente_salao.armazenamento.memoria import RepositorioMemoria
+from agente_salao.calendario.fake import CalendarioFake
+from agente_salao.configuracao import ler_configuracao
+from agente_salao.dominio import MensagemRecebida
+from agente_salao.relogio import RelogioFixo
+from agente_salao.whatsapp.fake import CanalFake
+
+TZ = ZoneInfo("America/Sao_Paulo")
+EXEMPLO = Path(__file__).parent.parent / "config" / "salao.exemplo.yaml"
+DONO = "5511900000000"
+CLIENTE = "5511988887777"
+
+
+def dt(dia: int, hora: int, minuto: int = 0) -> datetime:
+    """Datas de janeiro de 2027. Dia 12 é uma terça-feira."""
+    return datetime(2027, 1, dia, hora, minuto, tzinfo=TZ)
+
+
+class Ambiente:
+    def __init__(self) -> None:
+        self.config = ler_configuracao(EXEMPLO, telefone_dono=DONO)
+        self.cal = CalendarioFake()
+        self.canal = CanalFake()
+        self.repo = RepositorioMemoria()
+        self.relogio = RelogioFixo(dt(12, 10))  # terça, 10h
+        self.agente = Agente(
+            self.config, self.cal, self.canal, self.repo, InterpretadorRegras(), self.relogio
+        )
+        self._n = 0
+
+    def enviar(
+        self, texto: str, contato: str = CLIENTE, nome: str = "Maria Souza", tipo: str = "text"
+    ) -> str:
+        self._n += 1
+        self.agente.processar(
+            MensagemRecebida(
+                id=f"m{self._n}", contato=contato, texto=texto, tipo=tipo, nome_perfil=nome
+            )
+        )
+        return self.canal.ultimo_para(contato)
+
+    def conversa(self, contato: str = CLIENTE):
+        return self.repo.obter_conversa(contato)
+
+
+@pytest.fixture
+def amb() -> Ambiente:
+    return Ambiente()

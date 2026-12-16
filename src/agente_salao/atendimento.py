@@ -1,0 +1,84 @@
+"""Módulo 006 — Atendimento humano: comandos do dono enviados pelo WhatsApp."""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
+from .agente.agente import AJUDA_DONO, fmt_hora
+from .agente.textos import data_por_extenso
+from .dominio import Conversa, MensagemRecebida
+
+if TYPE_CHECKING:
+    from .agente.agente import Agente
+
+
+def _so_digitos(texto: str) -> str:
+    return re.sub(r"\D", "", texto)
+
+
+def executar_comando_dono(agente: Agente, texto: str) -> None:
+    dono = agente.config.telefone_dono
+    responder = lambda t: agente.canal.enviar_texto(dono, t)  # noqa: E731
+    cmd, _, resto = texto.strip().partition(" ")
+    cmd = cmd.lower()
+    resto = resto.strip()
+
+    if cmd == "#ajuda":
+        responder(AJUDA_DONO)
+    elif cmd in ("#assumir", "#devolver"):
+        tel = _so_digitos(resto)
+        if not tel:
+            responder(f"Use: {cmd} <telefone>")
+            return
+        conversa = agente.repo.obter_conversa(tel) or Conversa(contato=tel)
+        if cmd == "#assumir":
+            agente.passar_para_humano(conversa, "o dono assumiu a conversa")
+        else:
+            conversa.reiniciar()
+            agente._salvar(conversa)
+            agente.repo.registrar_auditoria("devolveu_ao_agente", {"contato": tel})
+            responder(f"Conversa com {tel} devolvida ao agente.")
+    elif cmd == "#responder":
+        alvo, sep, mensagem = resto.partition(":")
+        tel = _so_digitos(alvo)
+        if not tel or not sep or not mensagem.strip():
+            responder("Use: #responder <telefone>: <texto>")
+            return
+        agente.canal.enviar_texto(tel, mensagem.strip())
+        agente.repo.registrar_auditoria("dono_respondeu", {"contato": tel})
+    elif cmd == "#agenda":
+        agora = agente.relogio.agora()
+        inicio = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+        eventos = agente.cal.agendamentos_entre(inicio, inicio + timedelta(days=2))
+        if not eventos:
+            responder("Nenhum horário hoje nem amanhã.")
+            return
+        linhas, dia_atual = [], None
+        for e in eventos:
+            if e.inicio.date() != dia_atual:
+                dia_atual = e.inicio.date()
+                linhas.append(f"\n{data_por_extenso(dia_atual)}:")
+            linhas.append(f"{fmt_hora(e.inicio)}–{fmt_hora(e.fim)} {e.titulo}")
+        responder("Agenda:" + "\n".join(linhas))
+    elif cmd == "#marcar":
+        cabecalho, sep, pedido = resto.partition(":")
+        partes = cabecalho.split(maxsplit=1)
+        tel = _so_digitos(partes[0]) if partes else ""
+        nome = partes[1].strip() if len(partes) > 1 else ""
+        if not tel or not nome or not sep:
+            responder(
+                "Use: #marcar <telefone> <nome>: <pedido>\n"
+                "Exemplo: #marcar 5511999999999 Maria: corte sexta às 15h"
+            )
+            return
+        conversa = agente.repo.obter_conversa(dono) or Conversa(contato=dono)
+        conversa.reiniciar()
+        conversa.procuracao_telefone, conversa.procuracao_nome = tel, nome
+        agente._salvar(conversa)
+        agente.processar(
+            MensagemRecebida(id="", contato=dono, texto=pedido.strip() or "quero marcar")
+        )
+    else:
+        responder("Comando não reconhecido.\n" + AJUDA_DONO)

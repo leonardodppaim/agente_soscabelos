@@ -1,0 +1,77 @@
+import hashlib
+import hmac
+import json
+
+import httpx
+
+from agente_salao.whatsapp import assinatura_valida, extrair_mensagens
+from agente_salao.whatsapp.meta import MetaCloudAPI
+
+
+def assinar(corpo: bytes, segredo: str = "segredo") -> str:
+    return "sha256=" + hmac.new(segredo.encode(), corpo, hashlib.sha256).hexdigest()
+
+
+def payload(mensagens, contatos=None):
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "1",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "contacts": contatos or [],
+                            "messages": mensagens,
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_assinatura():
+    corpo = b'{"a":1}'
+    assert assinatura_valida(corpo, assinar(corpo), "segredo")
+    assert not assinatura_valida(corpo, assinar(corpo, "outro"), "segredo")
+    assert not assinatura_valida(corpo, None, "segredo")
+    assert not assinatura_valida(corpo, assinar(corpo), "")
+
+
+def test_extrai_texto_com_nome_do_perfil():
+    p = payload(
+        [{"from": "5511988887777", "id": "wamid.1", "type": "text", "text": {"body": " Oi "}}],
+        [{"wa_id": "5511988887777", "profile": {"name": "Maria"}}],
+    )
+    [m] = extrair_mensagens(p)
+    assert (m.contato, m.texto, m.nome_perfil, m.id) == ("5511988887777", "Oi", "Maria", "wamid.1")
+
+
+def test_extrai_midia_sem_texto_e_ignora_status():
+    p = payload([{"from": "1", "id": "a", "type": "image", "image": {}}])
+    p["entry"][0]["changes"].append({"value": {"statuses": [{"id": "x", "status": "read"}]}})
+    [m] = extrair_mensagens(p)
+    assert m.tipo == "image" and m.texto == ""
+
+
+def test_usuario_sem_telefone_usa_identificador():
+    p = payload([{"from_user_id": "BR.abc", "id": "b", "type": "text", "text": {"body": "oi"}}])
+    assert extrair_mensagens(p)[0].contato == "BR.abc"
+
+
+def test_envio_de_texto_e_modelo():
+    pedidos = []
+
+    def tratar(req: httpx.Request) -> httpx.Response:
+        pedidos.append(json.loads(req.content))
+        return httpx.Response(200, json={"messages": [{"id": "x"}]})
+
+    api = MetaCloudAPI("tok", "123", cliente=httpx.Client(transport=httpx.MockTransport(tratar)))
+    api.enviar_texto("5511988887777", "Olá")
+    api.enviar_modelo("5511988887777", "lembrete_agendamento", ["Maria", "Corte"])
+    assert pedidos[0]["to"] == "5511988887777" and pedidos[0]["text"]["body"] == "Olá"
+    assert pedidos[1]["template"]["name"] == "lembrete_agendamento"
+    assert pedidos[1]["template"]["components"][0]["parameters"][1]["text"] == "Corte"

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Implanta o agente no Google Cloud (Cloud Run + Firestore + Secret Manager + Cloud Scheduler).
+# Rode no Cloud Shell (https://shell.cloud.google.com), na raiz do repositório:
+#   PROJETO=meu-projeto bash scripts/implantar.sh
+# Pode rodar de novo quantas vezes quiser: ele só cria o que falta e atualiza o resto.
+set -euo pipefail
+
+: "${PROJETO:?Defina PROJETO com o ID do projeto do Google Cloud}"
+REGIAO="${REGIAO:-us-central1}"
+SERVICO="agente-salao"
+SA="agente-salao@${PROJETO}.iam.gserviceaccount.com"
+
+gcloud config set project "$PROJETO" >/dev/null
+echo "==> Ativando APIs"
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com firestore.googleapis.com secretmanager.googleapis.com \
+  cloudscheduler.googleapis.com calendar-json.googleapis.com
+
+echo "==> Firestore"
+if ! gcloud firestore databases describe --database="(default)" >/dev/null 2>&1; then
+  gcloud firestore databases create --database="(default)" --location=nam5 --type=firestore-native
+fi
+
+echo "==> Conta de serviço"
+if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
+  gcloud iam service-accounts create agente-salao --display-name="Agente do salão"
+fi
+for papel in roles/datastore.user roles/secretmanager.secretAccessor; do
+  gcloud projects add-iam-policy-binding "$PROJETO" --member="serviceAccount:$SA" \
+    --role="$papel" --condition=None >/dev/null
+done
+
+segredo_existe() { gcloud secrets describe "$1" >/dev/null 2>&1; }
+gravar_segredo() {  # nome valor
+  if segredo_existe "$1"; then
+    printf %s "$2" | gcloud secrets versions add "$1" --data-file=- >/dev/null
+  else
+    printf %s "$2" | gcloud secrets create "$1" --data-file=- --replication-policy=automatic >/dev/null
+  fi
+}
+pedir_segredo() {  # nome pergunta
+  local valor
+  if segredo_existe "$1"; then
+    read -rsp "$2 (Enter para manter o atual): " valor; echo
+  else
+    read -rsp "$2: " valor; echo
+  fi
+  if [[ -n "$valor" ]]; then gravar_segredo "$1" "$valor"; fi
+}
+
+echo "==> Segredos (o que você digitar não aparece na tela)"
+pedir_segredo whatsapp-token "Token permanente do WhatsApp (usuário do sistema)"
+pedir_segredo whatsapp-app-secret "Chave secreta do app da Meta (App Secret)"
+pedir_segredo gemini-api-key "Chave da Gemini API"
+segredo_existe whatsapp-verify-token || gravar_segredo whatsapp-verify-token "$(openssl rand -hex 16)"
+segredo_existe tarefa-token || gravar_segredo tarefa-token "$(openssl rand -hex 24)"
+
+read -rp "ID do número de telefone do WhatsApp (Phone number ID): " PHONE_ID
+read -rp "ID da agenda do Google do salão: " CAL_ID
+read -rp "Telefone do dono, só dígitos com 55 e DDD (ex.: 5511999999999): " DONO
+AMBIENTE="${AMBIENTE:-teste}"
+
+echo "==> Implantando no Cloud Run (leva alguns minutos)"
+gcloud run deploy "$SERVICO" --source . --region "$REGIAO" --service-account "$SA" \
+  --allow-unauthenticated --max-instances 1 --memory 512Mi \
+  --set-env-vars "AMBIENTE=$AMBIENTE,CALENDARIO=google,CANAL=meta,INTERPRETADOR=gemini,ARMAZENAMENTO=firestore,FIRESTORE_PROJETO=$PROJETO,GOOGLE_CALENDAR_ID=$CAL_ID,WHATSAPP_PHONE_NUMBER_ID=$PHONE_ID,TELEFONE_DONO=$DONO" \
+  --set-secrets "WHATSAPP_TOKEN=whatsapp-token:latest,WHATSAPP_APP_SECRET=whatsapp-app-secret:latest,WHATSAPP_VERIFY_TOKEN=whatsapp-verify-token:latest,GEMINI_API_KEY=gemini-api-key:latest,TAREFA_TOKEN=tarefa-token:latest"
+
+URL="$(gcloud run services describe "$SERVICO" --region "$REGIAO" --format='value(status.url)')"
+TAREFA="$(gcloud secrets versions access latest --secret=tarefa-token)"
+
+echo "==> Rotina de lembretes (de hora em hora)"
+if gcloud scheduler jobs describe lembretes --location "$REGIAO" >/dev/null 2>&1; then
+  ACAO=update
+  CABECALHO=(--update-headers "X-Tarefa-Token=$TAREFA")
+else
+  ACAO=create
+  CABECALHO=(--headers "X-Tarefa-Token=$TAREFA")
+fi
+gcloud scheduler jobs "$ACAO" http lembretes --location "$REGIAO" --schedule "0 * * * *" \
+  --time-zone "America/Sao_Paulo" --uri "$URL/tarefas/lembretes" --http-method POST \
+  "${CABECALHO[@]}" >/dev/null
+
+echo
+echo "Pronto! Agora, no painel da Meta (WhatsApp > Configuração > Webhook):"
+echo "  URL de callback:      $URL/webhook/whatsapp"
+echo "  Token de verificação: $(gcloud secrets versions access latest --secret=whatsapp-verify-token)"
+echo "  Depois, assine o campo 'messages'."
