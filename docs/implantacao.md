@@ -45,7 +45,6 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    ```bash
    git clone https://github.com/leonardodppaim/agente_soscabelos.git
    cd agente_soscabelos
-   git checkout feat/mvp   # ou main, depois do merge
    PROJETO=ID-DO-PROJETO bash scripts/implantar.sh
    ```
 3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria a rotina de lembretes. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda e telefone do dono.
