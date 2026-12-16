@@ -55,9 +55,23 @@ pedir_segredo gemini-api-key "Chave da Gemini API"
 segredo_existe whatsapp-verify-token || gravar_segredo whatsapp-verify-token "$(openssl rand -hex 16)"
 segredo_existe tarefa-token || gravar_segredo tarefa-token "$(openssl rand -hex 24)"
 
-read -rp "ID do número de telefone do WhatsApp (Phone number ID): " PHONE_ID
-read -rp "ID da agenda do Google do salão: " CAL_ID
-read -rp "Telefone do dono, só dígitos com 55 e DDD (ex.: 5511999999999): " DONO
+# Ao reimplantar, os valores atuais viram padrão: basta apertar Enter.
+ATUAL="$(gcloud run services describe "$SERVICO" --region "$REGIAO" --format=json 2>/dev/null || true)"
+valor_atual() {
+  python3 -c 'import json,sys
+d=json.loads(sys.argv[1] or "{}")
+env=d.get("spec",{}).get("template",{}).get("spec",{}).get("containers",[{}])[0].get("env",[])
+print(next((e.get("value","") for e in env if e.get("name")==sys.argv[2]),""))' "$ATUAL" "$1"
+}
+perguntar() {  # variavel_env pergunta
+  local atual valor
+  atual="$(valor_atual "$1")"
+  read -rp "$2${atual:+ [$atual]}: " valor
+  printf %s "${valor:-$atual}"
+}
+PHONE_ID="$(perguntar WHATSAPP_PHONE_NUMBER_ID "ID do número de telefone do WhatsApp (Phone number ID)")"
+CAL_ID="$(perguntar GOOGLE_CALENDAR_ID "ID da agenda do Google do salão")"
+DONO="$(perguntar TELEFONE_DONO "Telefone do dono, só dígitos com 55 e DDD (ex.: 5511999999999)")"
 AMBIENTE="${AMBIENTE:-teste}"
 
 echo "==> Implantando no Cloud Run (leva alguns minutos)"
@@ -86,3 +100,5 @@ echo "Pronto! Agora, no painel da Meta (WhatsApp > Configuração > Webhook):"
 echo "  URL de callback:      $URL/webhook/whatsapp"
 echo "  Token de verificação: $(gcloud secrets versions access latest --secret=whatsapp-verify-token)"
 echo "  Depois, assine o campo 'messages'."
+echo
+echo "Política de privacidade (para publicar o app na Meta): $URL/privacidade"

@@ -1,0 +1,87 @@
+"""Página pública de política de privacidade (exigida pela Meta para publicar o app)."""
+
+from __future__ import annotations
+
+from html import escape
+
+from .dominio import ConfiguracaoSalao
+
+ATUALIZADA_EM = "16 de dezembro de 2026"
+
+
+def pagina_privacidade(config: ConfiguracaoSalao) -> str:
+    salao = escape(config.nome)
+    return f"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidade — {salao}</title>
+<style>
+body{{margin:0;font:17px/1.6 system-ui,sans-serif;color:#1d1d1f;background:#fff}}
+main{{max-width:720px;margin:0 auto;padding:32px 20px 64px}}
+h1{{font-size:30px;line-height:1.2}} h2{{font-size:20px;margin-top:32px}}
+small{{color:#555}}
+</style>
+</head>
+<body>
+<main>
+<h1>Política de privacidade — {salao}</h1>
+<small>Atualizada em {ATUALIZADA_EM}</small>
+
+<p>Esta política explica como o {salao} trata os dados pessoais de quem conversa com o
+assistente de agendamento pelo WhatsApp, conforme a Lei Geral de Proteção de Dados
+(Lei nº 13.709/2018, LGPD).</p>
+
+<h2>Quem é o responsável</h2>
+<p>O controlador dos dados é o {salao}. Para falar sobre seus dados, mande uma mensagem
+para o WhatsApp do salão.</p>
+
+<h2>Quais dados usamos</h2>
+<ul>
+<li>Número de telefone e nome do seu perfil no WhatsApp;</li>
+<li>As mensagens que você envia ao assistente;</li>
+<li>Seus agendamentos: serviço, data, horário e situação (marcado, remarcado, cancelado).</li>
+</ul>
+
+<h2>Para que usamos</h2>
+<p>Somente para marcar, remarcar, cancelar e consultar seus horários, enviar a confirmação
+e o lembrete do atendimento e permitir que o responsável pelo salão atenda você quando for
+preciso. Não usamos seus dados para propaganda e não os vendemos.</p>
+
+<h2>Base legal</h2>
+<p>Execução de contrato e de procedimentos preliminares a pedido do titular (art. 7º, V, da
+LGPD): os dados são necessários para prestar o serviço que você agenda.</p>
+
+<h2>Com quem os dados são compartilhados</h2>
+<ul>
+<li><strong>Meta (WhatsApp):</strong> transmite as mensagens entre você e o salão.</li>
+<li><strong>Google (Google Calendar e Google Cloud):</strong> guarda a agenda do salão e o
+histórico das conversas, em servidores que podem ficar fora do Brasil.</li>
+<li><strong>Google (Gemini):</strong> ajuda o assistente a entender o texto das mensagens.
+Antes de enviar, o assistente retira seu nome e seu telefone. O Google pode usar esse texto
+para melhorar os próprios produtos.</li>
+</ul>
+
+<h2>Por quanto tempo guardamos</h2>
+<p>Enquanto você tiver horários marcados e por até 12 meses depois do último atendimento.
+Depois disso, os dados são apagados, salvo quando a lei exigir guardar por mais tempo.</p>
+
+<h2 id="exclusao">Seus direitos e como pedir a exclusão</h2>
+<p>Você pode pedir a qualquer momento: confirmação de que tratamos seus dados, acesso,
+correção, exclusão, informação sobre compartilhamento e revogação do consentimento, quando
+for o caso. Para pedir, mande pelo WhatsApp do salão a mensagem
+<strong>"quero falar com uma pessoa"</strong> e diga o que deseja. O pedido de exclusão é
+atendido em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de
+Dados (ANPD).</p>
+
+<h2>Segurança</h2>
+<p>O acesso aos dados é restrito ao responsável pelo salão e ao sistema de agendamento. As
+chaves de acesso ficam em cofre protegido e as comunicações com o WhatsApp são verificadas
+por assinatura digital.</p>
+
+<h2>Mudanças nesta política</h2>
+<p>Quando esta política mudar, a data no topo da página será atualizada.</p>
+</main>
+</body>
+</html>"""
