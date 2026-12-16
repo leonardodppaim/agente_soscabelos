@@ -63,17 +63,27 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
     return mensagens
 
 
+def extrair_status_de_entrega(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Todos os status de entrega (sent, delivered, read, failed), sem o número completo."""
+    return _status(payload, apenas_falhas=False)
+
+
 def extrair_falhas_de_entrega(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Status de entrega com falha (a Meta aceita o envio e só depois avisa que falhou)."""
+    return _status(payload, apenas_falhas=True)
+
+
+def _status(payload: dict[str, Any], apenas_falhas: bool) -> list[dict[str, Any]]:
     falhas: list[dict[str, Any]] = []
     for entrada in payload.get("entry", []):
         for mudanca in entrada.get("changes", []):
             for st in mudanca.get("value", {}).get("statuses", []):
-                if st.get("status") != "failed":
+                if apenas_falhas and st.get("status") != "failed":
                     continue
                 destino = str(st.get("recipient_id", ""))
                 falhas.append(
                     {
+                        "status": st.get("status"),
                         "destino_final": destino[-4:],
                         "digitos": len(destino),
                         "erros": [
