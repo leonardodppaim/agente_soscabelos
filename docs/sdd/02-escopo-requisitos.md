@@ -86,7 +86,7 @@ Responder ao cliente em até 60 segundos
 
 - Webhooks validados por assinatura
 - Segredos fora do código
-- Acesso ao Google por OAuth com o mínimo de permissões
+- Acesso ao Google por conta de serviço com o mínimo de permissões (só a agenda do salão)
 - Log de auditoria dos agendamentos
 
 ### Dados pessoais e LGPD

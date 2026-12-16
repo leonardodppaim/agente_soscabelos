@@ -1,31 +1,34 @@
 # Plano técnico: Atendimento humano
 
-> Preencher somente depois da spec aprovada.
+> Plano escrito junto com a spec para não travar o desenvolvimento. Vale depois da aprovação da spec.
 
 ## Contexto técnico
 
-- Stack: Python (FastAPI) · persistência conforme ADR-0001
-- Padrões: _A definir_
+- Python 3.12, FastAPI, pacote `agente_salao` em `src/`
+- Testes com pytest; lint e formatação com ruff
+- Adaptadores externos atrás de interfaces (`Protocol`), com versão falsa para testes
+- Reaproveita `CanalMensagens` e o repositório de conversas
 
 ## Checagem da constituição
 
-- [ ] Nunca marcar dois clientes no mesmo horário
-- [ ] O Google Calendar é a fonte da verdade da agenda
-- [ ] O agente nunca confirma nada que não esteja na agenda; na dúvida, passa para um humano
-- [ ] Dados de clientes protegidos conforme a LGPD
+- [x] Nunca marcar dois clientes no mesmo horário
+- [x] O Google Calendar é a fonte da verdade da agenda
+- [x] O agente nunca confirma nada que não esteja na agenda; na dúvida, passa para um humano
+- [x] Dados de clientes protegidos conforme a LGPD
 
 ## Modelo de dados
 
-_Campos e onde ficam guardados (Calendar ou armazenamento auxiliar)._
+Campo `estado=com_humano`, `motivo_humano` e `humano_desde` na `Conversa`.
 
 ## Contratos
 
-_Endpoints, webhooks, eventos ou interfaces públicas._
+- Função `passar_para_humano(conversa, motivo)`
+- Roteador de comandos do dono (mensagens vindas de `telefone_dono`)
 
 ## Estratégia de testes
 
-Tipos: Unitários, Integração, E2E · Cobertura mínima: _A definir_
+Testes de aceitação com `CanalFake` para cada comando e para o silêncio do agente.
 
 ## Riscos
 
-_A preencher._
+- O dono não consegue responder pelo app comum enquanto o número estiver só na API: no MVP ele usa `#responder` do telefone pessoal; avaliar a coexistência da Meta depois.

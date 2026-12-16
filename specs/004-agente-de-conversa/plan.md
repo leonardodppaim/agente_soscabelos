@@ -1,31 +1,36 @@
 # Plano técnico: Agente de conversa
 
-> Preencher somente depois da spec aprovada.
+> Plano escrito junto com a spec para não travar o desenvolvimento. Vale depois da aprovação da spec.
 
 ## Contexto técnico
 
-- Stack: Python (FastAPI) · persistência conforme ADR-0001
-- Padrões: _A definir_
+- Python 3.12, FastAPI, pacote `agente_salao` em `src/`
+- Testes com pytest; lint e formatação com ruff
+- Adaptadores externos atrás de interfaces (`Protocol`), com versão falsa para testes
+- Gemini API por REST (`generateContent` com saída JSON estruturada), modelo configurável (padrão `gemini-3.5-flash-lite`)
 
 ## Checagem da constituição
 
-- [ ] Nunca marcar dois clientes no mesmo horário
-- [ ] O Google Calendar é a fonte da verdade da agenda
-- [ ] O agente nunca confirma nada que não esteja na agenda; na dúvida, passa para um humano
-- [ ] Dados de clientes protegidos conforme a LGPD
+- [x] Nunca marcar dois clientes no mesmo horário
+- [x] O Google Calendar é a fonte da verdade da agenda
+- [x] O agente nunca confirma nada que não esteja na agenda; na dúvida, passa para um humano
+- [x] Dados de clientes protegidos conforme a LGPD
 
 ## Modelo de dados
 
-_Campos e onde ficam guardados (Calendar ou armazenamento auxiliar)._
+`Conversa`: contato, estado (`livre`, `escolhendo_horario`, `confirmando`, `com_humano`), dados do pedido em andamento (serviço, data, opções oferecidas, horário escolhido, agendamento alvo), falhas de entendimento, atualizada_em.
+`Interpretacao` (saída do modelo): intencao (`marcar`, `remarcar`, `cancelar`, `consultar`, `confirmar`, `negar`, `escolher_opcao`, `falar_com_humano`, `saudacao`, `outro`), servico, data, hora, periodo, opcao, confianca.
 
 ## Contratos
 
-_Endpoints, webhooks, eventos ou interfaces públicas._
+- `Agente.processar(mensagem) -> list[Resposta]`
+- Interface `Interpretador`: `interpretar(texto, contexto) -> Interpretacao`; implementações `GeminiInterpretador` e `InterpretadorRegras` (palavras-chave, usado em testes e como reserva se o Gemini falhar)
 
 ## Estratégia de testes
 
-Tipos: Unitários, Integração, E2E · Cobertura mínima: _A definir_
+Testes de aceitação de ponta a ponta com `CanalFake`, `CalendarioFake` e `InterpretadorRegras`: cada critério acima vira um teste. Teste unitário garantindo que o texto enviado ao modelo não contém o telefone.
 
 ## Riscos
 
-_A preencher._
+- Modelo interpretar data relativa errado: o código resolve "amanhã", "sexta" etc. com a data atual no fuso do salão e sempre repete a data por extenso antes de confirmar.
+- Indisponibilidade do Gemini: reserva por regras e, se falhar, humano.
