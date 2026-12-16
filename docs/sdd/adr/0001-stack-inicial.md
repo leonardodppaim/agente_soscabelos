@@ -22,7 +22,7 @@ Restrições: R$ 200,00 para a criação; **custo mensal de uso zero**. Prazo do
 | Segredos | Secret Manager (cópia de guarda criptografada no Drive) | Zero (6 versões ativas) |
 | LLM | Gemini API, modelo Flash-Lite, camada gratuita | Zero dentro dos limites diários |
 | WhatsApp | API oficial da Meta (Cloud API). Desenvolvimento com o número de teste gratuito da Meta | Teste: zero (até 5 destinatários verificados). Produção: cerca de US$ 0,0068 por mensagem enviada no Brasil desde 01/10/2026 (≈ R$ 30/mês) |
-| Autenticação | Google OAuth para a conta do salão | Zero |
+| Acesso ao Google Calendar | Conta de serviço do Google com a agenda do salão compartilhada com ela (no Cloud Run, a identidade do próprio serviço; sem arquivo de chave) | Zero |
 
 Observações:
 - O Google Cloud exige conta de faturamento (cartão) mesmo na camada gratuita. Configurar alerta de orçamento em R$ 1 e limites de instâncias do Cloud Run (máximo 1).

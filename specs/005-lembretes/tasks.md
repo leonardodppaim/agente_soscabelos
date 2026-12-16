@@ -1,23 +1,19 @@
 # Tarefas: Lembretes
 
-> Gerar a partir do plan.md aprovado. [P] = pode rodar em paralelo.
-
-## Preparação
-
-- [ ] T001 Criar estrutura de pastas do módulo
-- [ ] T002 [P] Modelo de dados e configuração de armazenamento
+> [P] = pode rodar em paralelo.
 
 ## Testes primeiro
 
-- [ ] T003 [P] Testes de aceitação a partir dos critérios da spec
-- [ ] T004 [P] Testes de contrato das integrações
+- [ ] T001 [P] Testes da janela de envio e da não repetição
+- [ ] T002 [P] Teste de resposta "não vou" após lembrete
 
 ## Implementação
 
-- [ ] T005 Implementar regras de negócio
-- [ ] T006 Implementar interface, endpoints ou webhooks
+- [ ] T003 Rotina de lembretes
+- [ ] T004 Endpoint protegido por token
 
 ## Fechamento
 
-- [ ] T007 Revisar contra a definição de pronto
-- [ ] T008 Atualizar spec e README
+- [ ] T005 Criar o job no Cloud Scheduler (guia de deploy)
+- [ ] T006 Atualizar README
+

@@ -1,23 +1,25 @@
 # Tarefas: Agente de conversa
 
-> Gerar a partir do plan.md aprovado. [P] = pode rodar em paralelo.
+> [P] = pode rodar em paralelo.
 
 ## Preparação
 
-- [ ] T001 Criar estrutura de pastas do módulo
-- [ ] T002 [P] Modelo de dados e configuração de armazenamento
+- [ ] T001 Modelos `Conversa` e `Interpretacao`
+- [ ] T002 [P] `InterpretadorRegras`
 
 ## Testes primeiro
 
-- [ ] T003 [P] Testes de aceitação a partir dos critérios da spec
-- [ ] T004 [P] Testes de contrato das integrações
+- [ ] T003 [P] Testes de aceitação de marcar, ocupar, confirmar e cancelar
+- [ ] T004 [P] Teste de privacidade do texto enviado ao modelo
 
 ## Implementação
 
-- [ ] T005 Implementar regras de negócio
-- [ ] T006 Implementar interface, endpoints ou webhooks
+- [ ] T005 Máquina de estados do agente
+- [ ] T006 `GeminiInterpretador`
+- [ ] T007 Comando `#marcar` do dono
 
 ## Fechamento
 
-- [ ] T007 Revisar contra a definição de pronto
-- [ ] T008 Atualizar spec e README
+- [ ] T008 Revisar contra a definição de pronto
+- [ ] T009 Atualizar README
+

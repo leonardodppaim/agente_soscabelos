@@ -27,7 +27,7 @@ Python (FastAPI)
 
 ### Autenticação
 
-Google OAuth para a conta do salão
+Conta de serviço do Google com acesso à agenda do salão (ver ADR-0001)
 
 ### Organização do repositório
 

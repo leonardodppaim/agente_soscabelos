@@ -1,22 +1,27 @@
 # Spec: Integração WhatsApp
 
-- Status: Rascunho
+- Status: Em revisão (aguardando aprovação do dono do produto)
 - Prioridade: MVP
 - Depende de: —
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
 
 ## Objetivo
 
-Receber mensagens por webhook e enviar respostas e modelos de mensagem.
+Receber as mensagens dos clientes pela API oficial do WhatsApp (Meta Cloud API) e enviar respostas e modelos de mensagem. Desenvolvimento com o número de teste gratuito da Meta.
 
 ## Histórias de usuário
 
-- Como cliente, quero conversar com o salão pelo número de WhatsApp que já conheço
+- Como cliente, quero conversar com o salão pelo WhatsApp
+- Como dev, quero testar tudo de graça com o número de teste da Meta antes de usar o número do salão
 
 ## Critérios de aceitação
 
-- [ ] Dado uma mensagem recebida, quando o webhook chega com assinatura válida, então a mensagem é repassada ao agente
-- [ ] Dado um webhook com assinatura inválida, quando ele chega, então é recusado e registrado no log
+- [ ] Dado a verificação do webhook pela Meta com o token certo, quando ela chega, então o desafio é devolvido
+- [ ] Dado uma mensagem de texto recebida com assinatura válida, quando o webhook chega, então ela é repassada ao agente e o webhook responde 200
+- [ ] Dado um webhook com assinatura inválida, quando ele chega, então é recusado com 401 e registrado no log
+- [ ] Dado a mesma mensagem entregue duas vezes pela Meta, quando o webhook chega, então ela é processada uma vez só
+- [ ] Dado uma mensagem que não é texto (áudio, foto), quando chega, então o cliente recebe um pedido educado para escrever em texto
+- [ ] Dado um lembrete a enviar fora da janela de 24 horas, quando ele é enviado, então usa um modelo de mensagem aprovado
 
 ## Entidades envolvidas
 
@@ -24,20 +29,26 @@ Conversa, Cliente (ver [domínio](../../docs/sdd/03-dominio.md))
 
 ## Regras de negócio aplicáveis
 
-- Webhooks validados por assinatura
-- Mensagens iniciadas pelo salão fora da janela de 24 horas usam modelos aprovados (lembretes)
+- Webhooks validados por assinatura (X-Hub-Signature-256)
+- Fora da janela de 24 horas, só modelos aprovados
+- Nunca enviar mensagens reais para clientes fora do ambiente de produção aprovado
 
 ## Fora de escopo deste módulo
 
-- _A definir_
+- Mensagens de áudio transcritas
+- Botões interativos (podem vir depois)
+- Marketing
 
-## Perguntas em aberto
+## Decisões tomadas no detalhamento
 
-- [NEEDS CLARIFICATION] O número atual do salão será migrado para a API ou será um número novo?
+Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovação desta spec.
+
+- Cliente identificado pelo telefone (`wa_id`); quando a Meta mandar só o identificador de usuário (usuários com nome de usuário), ele é usado no lugar
+- Modelo de lembrete: `lembrete_agendamento`, em português, com nome, serviço, data e hora
 
 ## Checklist de revisão da spec
 
-- [ ] Sem detalhes de implementação (o quê e porquê, não o como)
-- [ ] Todo requisito é testável
-- [ ] Nenhum [NEEDS CLARIFICATION] restante
+- [x] Sem detalhes de implementação (o quê e porquê, não o como)
+- [x] Todo requisito é testável
+- [x] Nenhum [NEEDS CLARIFICATION] restante
 - [ ] Aprovada pelo dono do produto

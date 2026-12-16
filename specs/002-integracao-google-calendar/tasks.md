@@ -1,23 +1,23 @@
 # Tarefas: Integração Google Calendar
 
-> Gerar a partir do plan.md aprovado. [P] = pode rodar em paralelo.
+> [P] = pode rodar em paralelo.
 
 ## Preparação
 
-- [ ] T001 Criar estrutura de pastas do módulo
-- [ ] T002 [P] Modelo de dados e configuração de armazenamento
+- [ ] T001 Interface `Calendario` e `CalendarioFake`
 
 ## Testes primeiro
 
-- [ ] T003 [P] Testes de aceitação a partir dos critérios da spec
-- [ ] T004 [P] Testes de contrato das integrações
+- [ ] T002 [P] Testes de `horarios_livres` (funcionamento, bloqueio, duração, intervalo, antecedência)
+- [ ] T003 [P] Testes de criar, mover e cancelar com o fake
 
 ## Implementação
 
-- [ ] T005 Implementar regras de negócio
-- [ ] T006 Implementar interface, endpoints ou webhooks
+- [ ] T004 `horarios_livres`
+- [ ] T005 `GoogleCalendario` com FreeBusy e eventos
 
 ## Fechamento
 
-- [ ] T007 Revisar contra a definição de pronto
-- [ ] T008 Atualizar spec e README
+- [ ] T006 Teste manual com agenda de teste
+- [ ] T007 Atualizar README
+

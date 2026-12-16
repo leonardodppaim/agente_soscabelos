@@ -1,23 +1,23 @@
 # Tarefas: Integração WhatsApp
 
-> Gerar a partir do plan.md aprovado. [P] = pode rodar em paralelo.
+> [P] = pode rodar em paralelo.
 
 ## Preparação
 
-- [ ] T001 Criar estrutura de pastas do módulo
-- [ ] T002 [P] Modelo de dados e configuração de armazenamento
+- [ ] T001 Interface `CanalMensagens` e `CanalFake`
 
 ## Testes primeiro
 
-- [ ] T003 [P] Testes de aceitação a partir dos critérios da spec
-- [ ] T004 [P] Testes de contrato das integrações
+- [ ] T002 [P] Testes de assinatura do webhook
+- [ ] T003 [P] Testes do parser de payload (texto, não texto, status, duplicada)
 
 ## Implementação
 
-- [ ] T005 Implementar regras de negócio
-- [ ] T006 Implementar interface, endpoints ou webhooks
+- [ ] T004 Endpoints de verificação e recebimento
+- [ ] T005 `MetaCloudAPI` para texto e modelo
 
 ## Fechamento
 
-- [ ] T007 Revisar contra a definição de pronto
-- [ ] T008 Atualizar spec e README
+- [ ] T006 Teste manual com o número de teste
+- [ ] T007 Atualizar README
+
