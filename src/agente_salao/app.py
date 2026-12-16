@@ -22,8 +22,8 @@ from .relogio import RelogioSistema
 from .whatsapp import (
     assinatura_valida,
     criar_canal,
-    extrair_falhas_de_entrega,
     extrair_mensagens,
+    extrair_status_de_entrega,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -100,8 +100,10 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
             payload = json.loads(corpo)
         except json.JSONDecodeError as e:
             raise HTTPException(status_code=400, detail="JSON inválido") from e
-        for falha in extrair_falhas_de_entrega(payload):
-            log.error("Falha de entrega no WhatsApp: %s", json.dumps(falha, ensure_ascii=False))
+        for st in extrair_status_de_entrega(payload):
+            nivel = logging.ERROR if st["status"] == "failed" else logging.INFO
+            rotulo = "Falha de entrega" if st["status"] == "failed" else "Status de entrega"
+            log.log(nivel, "%s no WhatsApp: %s", rotulo, json.dumps(st, ensure_ascii=False))
         processadas = 0
         for msg in extrair_mensagens(payload):
             if msg.id and not d.repo.marcar_processada(msg.id):

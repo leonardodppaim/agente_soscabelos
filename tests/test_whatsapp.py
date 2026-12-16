@@ -123,8 +123,12 @@ def test_extrai_falha_de_entrega_sem_expor_o_numero():
         ]
     }
     falhas = extrair_falhas_de_entrega(payload)
+    from agente_salao.whatsapp import extrair_status_de_entrega
+
+    assert [s["status"] for s in extrair_status_de_entrega(payload)] == ["delivered", "failed"]
     assert falhas == [
         {
+            "status": "failed",
             "destino_final": "0000",
             "digitos": 13,
             "erros": [{"codigo": 131026, "titulo": "Message undeliverable", "detalhe": "x"}],
