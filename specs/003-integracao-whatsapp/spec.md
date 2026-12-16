@@ -21,6 +21,7 @@ Receber as mensagens dos clientes pela API oficial do WhatsApp (Meta Cloud API) 
 - [ ] Dado um webhook com assinatura inválida, quando ele chega, então é recusado com 401 e registrado no log
 - [ ] Dado a mesma mensagem entregue duas vezes pela Meta, quando o webhook chega, então ela é processada uma vez só
 - [ ] Dado uma mensagem que não é texto (áudio, foto), quando chega, então o cliente recebe um pedido educado para escrever em texto
+- [ ] Dado qualquer pessoa, quando abre `/privacidade` (ou `/exclusao-de-dados`), então vê a política de privacidade do salão conforme a LGPD, com como pedir a exclusão dos dados (exigida pela Meta para publicar o app)
 - [ ] Dado um lembrete a enviar fora da janela de 24 horas, quando ele é enviado, então usa um modelo de mensagem aprovado
 
 ## Entidades envolvidas
@@ -44,6 +45,7 @@ Conversa, Cliente (ver [domínio](../../docs/sdd/03-dominio.md))
 Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovação desta spec.
 
 - Cliente identificado pelo telefone (`wa_id`); quando a Meta mandar só o identificador de usuário (usuários com nome de usuário), ele é usado no lugar
+- Retenção dos dados declarada na política: até 12 meses após o último atendimento (valor proposto; ajustar com o cliente)
 - Modelo de lembrete: `lembrete_agendamento`, em português, com nome, serviço, data e hora
 
 ## Checklist de revisão da spec

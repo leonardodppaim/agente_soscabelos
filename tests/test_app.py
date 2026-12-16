@@ -68,3 +68,13 @@ def test_tarefa_de_lembretes_exige_token(amb):
     assert http.post("/tarefas/lembretes").status_code == 401
     r = http.post("/tarefas/lembretes", headers={"X-Tarefa-Token": "tarefa"})
     assert r.json() == {"enviados": 0}
+
+
+def test_politica_de_privacidade_publica(amb):
+    http = cliente_http(amb)
+    for caminho in ("/privacidade", "/exclusao-de-dados"):
+        r = http.get(caminho)
+        assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+        assert "Política de privacidade — Salão de exemplo" in r.text
+        assert "LGPD" in r.text and 'id="exclusao"' in r.text
+        assert amb.config.telefone_dono not in r.text

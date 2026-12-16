@@ -50,11 +50,32 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
 3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria a rotina de lembretes. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda e telefone do dono.
 4. No fim, ele mostra a **URL de callback** e o **token de verificação**.
 
-## 6. Ligar o webhook (3 min)
+## 6. Ligar o webhook e publicar o app (10 min)
 
-1. No app da Meta, em **WhatsApp > Configuração > Webhook**, clique em **Editar** e cole a URL de callback e o token de verificação que o script mostrou.
-2. Clique em **Gerenciar** e assine o campo **messages**.
-3. Mande "oi" de um dos números verificados para o número de teste. O agente deve responder.
+1. No app da Meta, em **Conectar no WhatsApp > Configuração básica > Etapa 2 > Configurar webhooks**, cole a **URL de callback** (`<URL do serviço>/webhook/whatsapp`) e o **token de verificação** que o script mostrou e clique em **Verificar e salvar**.
+2. Na lista de campos do webhook que aparece, ative **messages**.
+3. Publique o app: sem isso a Meta só entrega os webhooks de teste do painel. Em **Configurações do app > Básico**, preencha:
+   - **URL da Política de Privacidade:** `<URL do serviço>/privacidade`
+   - **URL de instruções de exclusão de dados:** `<URL do serviço>/exclusao-de-dados`
+   - categoria e ícone do app
+   Depois, ative **Publicado** (ou clique em **Publique seu app**).
+4. Mande "oi" de um dos números verificados para o número de teste. O agente deve responder.
+
+### Comandos úteis no Cloud Shell
+
+```bash
+gcloud config set project ID-DO-PROJETO     # sempre antes dos comandos abaixo
+gcloud run services describe agente-salao --region us-central1 --format='value(status.url)'
+gcloud secrets versions access latest --secret=whatsapp-verify-token
+gcloud run services logs read agente-salao --region us-central1 --limit 50
+```
+
+Para republicar depois de uma mudança no código:
+
+```bash
+cd ~/agente_soscabelos && git pull
+PROJETO=ID-DO-PROJETO bash scripts/implantar.sh   # Enter mantém os valores atuais
+```
 
 ## 7. Ajustar o salão
 

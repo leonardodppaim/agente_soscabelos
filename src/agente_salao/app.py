@@ -8,7 +8,7 @@ import logging
 from dataclasses import dataclass
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from .agente.agente import Agente
 from .agente.interpretador import GeminiInterpretador, Interpretador, InterpretadorRegras
@@ -17,6 +17,7 @@ from .calendario import criar_calendario
 from .configuracao import ler_configuracao
 from .configuracoes import Configuracoes, obter_configuracoes
 from .lembretes import enviar_lembretes
+from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
 from .whatsapp import assinatura_valida, criar_canal, extrair_mensagens
 
@@ -64,6 +65,11 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
     @app.get("/saude")
     def saude() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/privacidade", response_class=HTMLResponse)
+    @app.get("/exclusao-de-dados", response_class=HTMLResponse)
+    def privacidade() -> str:
+        return pagina_privacidade(deps().agente.config)
 
     @app.get("/webhook/whatsapp", response_class=PlainTextResponse)
     def verificar(
