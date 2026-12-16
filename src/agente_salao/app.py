@@ -19,7 +19,12 @@ from .configuracoes import Configuracoes, obter_configuracoes
 from .lembretes import enviar_lembretes
 from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
-from .whatsapp import assinatura_valida, criar_canal, extrair_mensagens
+from .whatsapp import (
+    assinatura_valida,
+    criar_canal,
+    extrair_falhas_de_entrega,
+    extrair_mensagens,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("agente_salao")
@@ -95,6 +100,8 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
             payload = json.loads(corpo)
         except json.JSONDecodeError as e:
             raise HTTPException(status_code=400, detail="JSON inválido") from e
+        for falha in extrair_falhas_de_entrega(payload):
+            log.error("Falha de entrega no WhatsApp: %s", json.dumps(falha, ensure_ascii=False))
         processadas = 0
         for msg in extrair_mensagens(payload):
             if msg.id and not d.repo.marcar_processada(msg.id):
