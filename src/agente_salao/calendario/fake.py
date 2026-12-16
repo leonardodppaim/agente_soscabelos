@@ -68,3 +68,9 @@ class CalendarioFake:
         return sorted(
             (e for e in self.eventos.values() if inicio <= e.inicio < fim), key=lambda e: e.inicio
         )
+
+    def sobrepostos(self, inicio: datetime, fim: datetime) -> list[Agendamento]:
+        return sorted(
+            (e for e in self.eventos.values() if e.inicio < fim and inicio < e.fim),
+            key=lambda e: e.inicio,
+        )

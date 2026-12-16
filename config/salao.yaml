@@ -23,6 +23,9 @@ servicos:
     duracao_min: 120
     preco: 150
     sinonimos: [pintar, tintura, colorir]
+    # Quantos clientes podem fazer este serviço ao mesmo tempo (padrão 1 = um por vez).
+    # O dono pode mudar depois pelo WhatsApp: #simultaneo coloracao 2
+    max_simultaneos: 1
 
 # Folgas, feriados e bloqueios: crie um evento no Google Calendar do salão.
 horario_funcionamento:

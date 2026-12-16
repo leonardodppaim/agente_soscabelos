@@ -6,7 +6,7 @@
 
 - Cliente (nome, telefone)
 - Profissional (nome, agenda do Google, serviços que faz, horários de trabalho)
-- Serviço (nome, duração, preço)
+- Serviço (nome, duração, preço, máximo de atendimentos simultâneos)
 - Agendamento (cliente, profissional, serviço, início, fim, status, id do evento no Google)
 - Conversa (telefone, mensagens, estado, atendida por humano?)
 - Configuração do salão (horário de funcionamento, regras de antecedência)
@@ -28,6 +28,7 @@
 
 - Encaixe: horário marcado fora da grade normal
 - Falta (no-show): cliente não compareceu
+- Atendimento simultâneo: atender mais de um cliente ao mesmo tempo em serviços com tempo de espera (ex.: enquanto o produto age)
 
 ### Dados existentes e migração
 

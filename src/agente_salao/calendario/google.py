@@ -144,3 +144,7 @@ class GoogleCalendario:
             for a in self._listar(timeMin=inicio.isoformat(), timeMax=fim.isoformat())
             if a.inicio >= inicio
         ]
+
+    def sobrepostos(self, inicio: datetime, fim: datetime) -> list[Agendamento]:
+        # timeMin/timeMax da API já devolvem os eventos que se sobrepõem à janela.
+        return self._listar(timeMin=inicio.isoformat(), timeMax=fim.isoformat())
