@@ -4,9 +4,11 @@
 
 ### Fases e marcos
 
+- Desenvolvimento com o número de teste gratuito da Meta
 - Criar agente de conversa
 - Criar integração com agenda do google
 - Teste de agendamento do cliente
+- Migração para o número oficial do salão na API oficial (produção)
 
 ### Riscos e mitigação
 
@@ -16,7 +18,6 @@
 - Custo por mensagem do WhatsApp e do LLM — medir desde o início
 - Camada gratuita do Gemini usa o conteúdo para melhorar produtos e permite revisão humana — enviar ao modelo só o texto da mensagem, sem telefone; migrar para o plano pago (centavos por mês) se o cliente exigir
 - Mudança ou fim das camadas gratuitas — alerta de orçamento e arquitetura simples de migrar
-- Se usar WhatsApp não oficial: banimento do número — usar número secundário e adaptador trocável
 
 ### Premissas
 
@@ -27,8 +28,8 @@
 
 ### Perguntas em aberto
 
-- WhatsApp: API oficial (cerca de R$ 30/mês) ou não oficial (custo zero, risco de banimento)?
 - Qual o nome do salão do cliente?
+- O número atual do salão será migrado para a API oficial ou será um número novo?
 
 ### Partes interessadas e aprovação
 

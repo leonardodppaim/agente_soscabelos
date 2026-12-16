@@ -41,7 +41,7 @@ _A definir_
 
 ### APIs e sistemas externos
 
-- WhatsApp: API oficial da Meta (Cloud API), atrás de uma interface que permite trocar de provedor (decisão pendente)
+- WhatsApp: API oficial da Meta (Cloud API); desenvolvimento e testes com o número de teste gratuito da Meta (até 5 destinatários verificados)
 - Google Calendar API: ler disponibilidade e criar, mudar e apagar eventos
 - Gemini API (Flash-Lite) para entender as mensagens
 

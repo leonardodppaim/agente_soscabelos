@@ -1,6 +1,6 @@
 # ADR-0001 — Stack inicial
 
-- Status: Proposto (decisão do WhatsApp pendente)
+- Status: Proposto
 - Data: 2026-12-15
 - Responsáveis: Léo (técnico); cliente (aprova custos)
 
@@ -21,18 +21,19 @@ Restrições: R$ 200,00 para a criação; **custo mensal de uso zero**. Prazo do
 | Dados auxiliares (conversas, clientes, configuração, auditoria) | Firestore | Zero na camada gratuita (1 GiB; 50 mil leituras e 20 mil escritas por dia) |
 | Segredos | Secret Manager (cópia de guarda criptografada no Drive) | Zero (6 versões ativas) |
 | LLM | Gemini API, modelo Flash-Lite, camada gratuita | Zero dentro dos limites diários |
-| WhatsApp | **Pendente:** API oficial da Meta (recomendada) ou biblioteca não oficial | Oficial: cerca de US$ 0,0068 por mensagem enviada no Brasil desde 01/10/2026 (≈ R$ 30/mês); não oficial: zero |
+| WhatsApp | API oficial da Meta (Cloud API). Desenvolvimento com o número de teste gratuito da Meta | Teste: zero (até 5 destinatários verificados). Produção: cerca de US$ 0,0068 por mensagem enviada no Brasil desde 01/10/2026 (≈ R$ 30/mês) |
 | Autenticação | Google OAuth para a conta do salão | Zero |
 
 Observações:
 - O Google Cloud exige conta de faturamento (cartão) mesmo na camada gratuita. Configurar alerta de orçamento em R$ 1 e limites de instâncias do Cloud Run (máximo 1).
 - O código fala com o WhatsApp por uma interface (`CanalMensagens`), com um adaptador por provedor. Trocar de provedor não muda o agente.
-- Se for escolhida a via não oficial (Evolution API ou WAHA), o Cloud Run não serve, porque a sessão do WhatsApp Web precisa de um processo sempre ligado. Nesse caso, tudo roda numa VM e2-micro gratuita do Compute Engine (us-central1, us-east1 ou us-west1).
+- Decisão do Léo em 16/12/2026: testes com o número gratuito da Meta e produção pela API oficial. Ao ir para produção, cadastrar forma de pagamento na Meta e aprovar os modelos de mensagem (lembretes).
 
 ## Alternativas consideradas
 
 - Rust: descartado pelo prazo e pelo ecossistema de integrações.
 - Render ou Fly.io: o plano gratuito do Render dorme após inatividade (atrasa o primeiro webhook); o Fly.io não tem mais plano gratuito.
+- WhatsApp não oficial (Evolution API, WAHA): custo zero, mas viola os termos do WhatsApp, com risco de banimento do número, e exige servidor sempre ligado; descartado.
 - Sem nenhum armazenamento além do Calendar: não guarda estado de conversa nem auditoria; descartado.
 - Planilha Google como banco: possível, mas lenta e sem transações; Firestore é gratuito e mais simples de testar.
 - LLM pago: centavos por mês; fica como plano B se o cliente não aceitar a camada gratuita (ver LGPD abaixo).
@@ -42,7 +43,7 @@ Observações:
 - O Calendar é consultado na hora de confirmar cada horário, para respeitar edições manuais.
 - **LGPD:** na camada gratuita, o Google usa o conteúdo enviado ao Gemini para melhorar produtos e pode ter revisão humana. Mitigação: enviar ao modelo só o texto necessário, sem telefone nem nome; registrar isso na política de privacidade do salão.
 - Camadas gratuitas podem mudar com aviso de 30 dias; a arquitetura simples permite migrar.
-- O custo zero total só vale com WhatsApp não oficial; com a API oficial, o único custo é o das mensagens.
+- O único custo de uso em produção é o das mensagens do WhatsApp oficial; para reduzir, juntar informação em menos mensagens.
 
 ## Fontes
 

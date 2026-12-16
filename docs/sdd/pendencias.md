@@ -12,7 +12,8 @@ As essenciais bloqueiam o início da implementação.
 
 ## Decisões levantadas no kickoff
 
-- [ ] **Essencial** · Integrações — WhatsApp: API oficial da Meta (≈ R$ 30/mês) ou não oficial (custo zero, risco de banimento)
+- [ ] Integrações — Criar app de desenvolvedor na Meta e ativar o número de teste do WhatsApp
+- [ ] Integrações — Antes da produção: cadastrar pagamento na Meta, verificar o negócio e aprovar modelos de lembrete
 - [ ] Integrações — Criar projeto no Google Cloud com conta de faturamento e alerta de orçamento
 - [ ] Integrações — Cliente aceita a camada gratuita do Gemini (uso dos dados pelo Google) ou prefere o plano pago?
 - [ ] Escopo — Relatório diário por WhatsApp entra no MVP ou fica no módulo Relatórios (Futuro)?
@@ -21,5 +22,5 @@ As essenciais bloqueiam o início da implementação.
 
 ## Perguntas em aberto registradas
 
-- [ ] WhatsApp: API oficial (cerca de R$ 30/mês) ou não oficial (custo zero, risco de banimento)?
 - [ ] Qual o nome do salão do cliente?
+- [ ] O número atual do salão será migrado para a API oficial ou será um número novo?

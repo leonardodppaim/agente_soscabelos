@@ -32,7 +32,7 @@
 ### Orçamento e custo mensal aceitável
 
 - R$ 200,00 para a criação do MVP
-- Custo mensal de uso: zero (exceto mensagens do WhatsApp, se for usada a API oficial)
+- Custo mensal de uso: zero na infraestrutura; só as mensagens do WhatsApp oficial (cerca de R$ 30/mês estimado)
 
 ### Equipe
 

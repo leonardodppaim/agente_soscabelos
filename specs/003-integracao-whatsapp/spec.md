@@ -33,7 +33,6 @@ Conversa, Cliente (ver [domínio](../../docs/sdd/03-dominio.md))
 
 ## Perguntas em aberto
 
-- [NEEDS CLARIFICATION] API oficial da Meta ou não oficial (ver ADR-0001)?
 - [NEEDS CLARIFICATION] O número atual do salão será migrado para a API ou será um número novo?
 
 ## Checklist de revisão da spec
