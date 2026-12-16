@@ -1,0 +1,68 @@
+# Implantação — o que só o Léo pode fazer
+
+Tudo o que dava para fazer sem as suas contas já está no código. Estes passos precisam de você porque envolvem criar contas, cadastrar cartão e gerar chaves. Leva cerca de 1 hora. Nenhuma chave deve ser colada no chat nem no repositório: o script de implantação pede cada uma e guarda no Secret Manager.
+
+Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usar o número de teste da Meta.
+
+## 1. Google Cloud (15 min)
+
+1. Entre em <https://console.cloud.google.com> com a conta Google que vai ser dona do projeto (pode ser a sua; o salão só precisa compartilhar a agenda).
+2. Crie um projeto, por exemplo `agente-salao`, e anote o **ID do projeto**.
+3. Em **Faturamento**, vincule uma conta de faturamento (pede cartão, mas o uso fica na camada gratuita).
+4. Em **Faturamento > Orçamentos e alertas**, crie um orçamento de **R$ 1** com alerta por e-mail. Assim você fica sabendo se algo sair do gratuito.
+
+## 2. Chave do Gemini (3 min)
+
+1. Entre em <https://aistudio.google.com/apikey> com a mesma conta.
+2. Clique em **Criar chave de API**, escolha o projeto do passo 1 e guarde a chave para o passo 5.
+3. Mantenha o projeto sem faturamento ativado no AI Studio se quiser garantir só a camada gratuita do Gemini.
+
+## 3. Agenda do salão (5 min)
+
+1. Na conta Google do salão, abra o Google Calendar e crie uma agenda própria do salão, ou use a principal.
+2. Em **Configurações da agenda > Compartilhar com pessoas específicas**, adicione `agente-salao@ID-DO-PROJETO.iam.gserviceaccount.com` com a permissão **Fazer alterações nos eventos**. Essa conta é criada pelo script do passo 5; se o Google recusar o e-mail, rode o script primeiro e volte aqui.
+3. Em **Integrar agenda**, copie o **ID da agenda**.
+4. Folgas, feriados e horários de balcão: o dono cria um evento normal nessa agenda; o agente não oferece aquele horário.
+
+## 4. Meta e WhatsApp com número de teste (20 min)
+
+1. Entre em <https://developers.facebook.com/apps>, clique em **Criar app**, escolha o caso de uso **WhatsApp** (tipo Empresa) e conclua. A Meta cria um **número de teste** grátis.
+2. Em **WhatsApp > Configuração da API**:
+   - anote o **Phone number ID** (identificação do número de telefone);
+   - em **Para**, adicione e verifique até 5 números que vão testar (o seu, o do dono do salão). O número de teste só manda mensagens para eles.
+3. Em **Configurações do app > Básico**, copie a **Chave secreta do app** (App Secret).
+4. Token permanente: em <https://business.facebook.com/settings/system-users>, crie um **usuário do sistema** administrador, clique em **Atribuir ativos** e dê controle total do app e da conta do WhatsApp. Depois clique em **Gerar token**, escolha o app e marque `whatsapp_business_messaging` e `whatsapp_business_management`. Guarde o token (o token temporário da tela de configuração expira em 24 horas).
+5. Modelo de lembrete: em **WhatsApp Manager > Modelos de mensagem**, crie:
+   - Nome: `lembrete_agendamento`
+   - Categoria: **Utilidade**; idioma: **Português (BR)**
+   - Corpo: `Olá, {{1}}! Lembrete do seu horário de {{2}} em {{3}}, às {{4}}. Você confirma? Responda SIM para confirmar ou NÃO para remarcar ou cancelar.`
+   - Exemplos: `Maria`, `Corte`, `quarta-feira, 13 de janeiro`, `10:00`
+
+## 5. Implantar (15 min, no navegador)
+
+1. Abra o Cloud Shell: <https://shell.cloud.google.com> (já tem `gcloud` e `git`).
+2. Rode:
+   ```bash
+   git clone https://github.com/leonardodppaim/agente_soscabelos.git
+   cd agente_soscabelos
+   PROJETO=ID-DO-PROJETO bash scripts/implantar.sh
+   ```
+3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria a rotina de lembretes. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda e telefone do dono.
+4. No fim, ele mostra a **URL de callback** e o **token de verificação**.
+
+## 6. Ligar o webhook (3 min)
+
+1. No app da Meta, em **WhatsApp > Configuração > Webhook**, clique em **Editar** e cole a URL de callback e o token de verificação que o script mostrou.
+2. Clique em **Gerenciar** e assine o campo **messages**.
+3. Mande "oi" de um dos números verificados para o número de teste. O agente deve responder.
+
+## 7. Ajustar o salão
+
+Edite `config/salao.yaml` (nome, serviços, durações, preços e horários) e rode o passo 5 de novo para publicar. O telefone do dono não fica no arquivo: vem do script.
+
+## Depois: produção com o número do salão
+
+Quando os testes estiverem bons:
+1. Na Meta, verifique o negócio e adicione o número oficial do salão à conta do WhatsApp (o número sai do app comum, a menos que se use a coexistência com o app WhatsApp Business).
+2. Cadastre uma forma de pagamento na conta do WhatsApp (cerca de US$ 0,0068 por mensagem enviada no Brasil).
+3. Troque o Phone number ID rodando o passo 5 de novo com `AMBIENTE=producao`.

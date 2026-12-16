@@ -4,6 +4,32 @@ Clientes marcam, remarcam e cancelam pelo WhatsApp a qualquer hora, e tudo cai d
 
 Este projeto segue Spec-Driven Development: a especificação é a fonte da verdade e o código deriva dela.
 
+## Como rodar
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest                      # testes de aceitação
+ruff check src tests        # lint
+cp .env.exemplo .env        # adaptadores falsos para rodar local
+uvicorn agente_salao.app:app --reload
+```
+
+Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/implantacao.md).
+
+## Estrutura
+
+| Pasta | O que tem |
+|---|---|
+| `src/agente_salao/agente` | Máquina de estados do agente e interpretação (Gemini ou regras) |
+| `src/agente_salao/calendario` | Google Calendar e agenda falsa para testes |
+| `src/agente_salao/whatsapp` | API oficial da Meta, webhook e canal falso |
+| `src/agente_salao/armazenamento` | Firestore e memória |
+| `src/agente_salao/lembretes.py` | Rotina de lembretes |
+| `src/agente_salao/atendimento.py` | Comandos do dono e atendimento humano |
+| `config/salao.yaml` | Serviços e horários do salão |
+| `scripts/implantar.sh` | Implantação no Cloud Run |
+
 ## Documentação (SDD)
 
 | Documento | Conteúdo |

@@ -1,0 +1,114 @@
+"""Aplicação FastAPI: webhook do WhatsApp, rotina de lembretes e saúde."""
+
+from __future__ import annotations
+
+import hmac
+import json
+import logging
+from dataclasses import dataclass
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
+
+from .agente.agente import Agente
+from .agente.interpretador import GeminiInterpretador, Interpretador, InterpretadorRegras
+from .armazenamento import Repositorio, criar_repositorio
+from .calendario import criar_calendario
+from .configuracao import ler_configuracao
+from .configuracoes import Configuracoes, obter_configuracoes
+from .lembretes import enviar_lembretes
+from .relogio import RelogioSistema
+from .whatsapp import assinatura_valida, criar_canal, extrair_mensagens
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("agente_salao")
+
+
+@dataclass
+class Dependencias:
+    cfg: Configuracoes
+    agente: Agente
+    repo: Repositorio
+
+
+def montar_dependencias(cfg: Configuracoes) -> Dependencias:
+    repo = criar_repositorio(cfg)
+    config = repo.obter_configuracao() or ler_configuracao(cfg.config_salao_arquivo)
+    if cfg.telefone_dono:
+        config = config.model_copy(update={"telefone_dono": cfg.telefone_dono})
+    interpretador: Interpretador = (
+        GeminiInterpretador(cfg.gemini_api_key, cfg.gemini_modelo)
+        if cfg.interpretador == "gemini"
+        else InterpretadorRegras()
+    )
+    agente = Agente(
+        config,
+        criar_calendario(cfg),
+        criar_canal(cfg),
+        repo,
+        interpretador,
+        RelogioSistema(config.fuso),
+    )
+    return Dependencias(cfg, agente, repo)
+
+
+def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
+    app = FastAPI(title="Agente de Agendamento do Salão")
+    estado: dict[str, Dependencias] = {}
+
+    def deps() -> Dependencias:
+        if "d" not in estado:
+            estado["d"] = dependencias or montar_dependencias(obter_configuracoes())
+        return estado["d"]
+
+    @app.get("/saude")
+    def saude() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/webhook/whatsapp", response_class=PlainTextResponse)
+    def verificar(
+        modo: str = Query("", alias="hub.mode"),
+        token: str = Query("", alias="hub.verify_token"),
+        desafio: str = Query("", alias="hub.challenge"),
+    ) -> str:
+        esperado = deps().cfg.whatsapp_verify_token
+        if modo == "subscribe" and esperado and hmac.compare_digest(token, esperado):
+            return desafio
+        raise HTTPException(status_code=403, detail="token de verificação inválido")
+
+    @app.post("/webhook/whatsapp")
+    async def receber(
+        request: Request, x_hub_signature_256: str | None = Header(default=None)
+    ) -> dict[str, int]:
+        d = deps()
+        corpo = await request.body()
+        if not assinatura_valida(corpo, x_hub_signature_256, d.cfg.whatsapp_app_secret):
+            log.warning("Webhook recusado: assinatura inválida")
+            raise HTTPException(status_code=401, detail="assinatura inválida")
+        try:
+            payload = json.loads(corpo)
+        except json.JSONDecodeError as e:
+            raise HTTPException(status_code=400, detail="JSON inválido") from e
+        processadas = 0
+        for msg in extrair_mensagens(payload):
+            if msg.id and not d.repo.marcar_processada(msg.id):
+                continue
+            try:
+                d.agente.processar(msg)
+                processadas += 1
+            except Exception:  # noqa: BLE001 - a Meta reenvia se não receber 200
+                log.exception("Erro ao processar mensagem %s", msg.id)
+        return {"processadas": processadas}
+
+    @app.post("/tarefas/lembretes")
+    def lembretes(x_tarefa_token: str | None = Header(default=None)) -> dict[str, int]:
+        d = deps()
+        esperado = d.cfg.tarefa_token
+        if not esperado or not x_tarefa_token or not hmac.compare_digest(x_tarefa_token, esperado):
+            raise HTTPException(status_code=401, detail="token inválido")
+        return {"enviados": enviar_lembretes(d.agente, d.cfg.whatsapp_modelo_lembrete)}
+
+    return app
+
+
+app = criar_app()

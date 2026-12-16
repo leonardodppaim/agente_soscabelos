@@ -1,0 +1,33 @@
+# Configuração do salão usada pelo serviço. Ajuste nome, serviços e horários do salão real.
+# Sem dados pessoais aqui: o telefone do dono vem da variável TELEFONE_DONO.
+nome: "Salão de exemplo"
+fuso: "America/Sao_Paulo"
+intervalo_minutos: 15
+antecedencia_minima_min: 60
+horizonte_dias: 30
+antecedencia_cancelamento_horas: 2
+horas_lembrete: 24
+
+servicos:
+  - id: corte
+    nome: Corte
+    duracao_min: 45
+    preco: 50
+    sinonimos: [cortar, corte de cabelo]
+  - id: escova
+    nome: Escova
+    duracao_min: 60
+    preco: 60
+  - id: coloracao
+    nome: Coloração
+    duracao_min: 120
+    preco: 150
+    sinonimos: [pintar, tintura, colorir]
+
+# Folgas, feriados e bloqueios: crie um evento no Google Calendar do salão.
+horario_funcionamento:
+  terca:   [{inicio: "09:00", fim: "12:00"}, {inicio: "13:00", fim: "19:00"}]
+  quarta:  [{inicio: "09:00", fim: "12:00"}, {inicio: "13:00", fim: "19:00"}]
+  quinta:  [{inicio: "09:00", fim: "12:00"}, {inicio: "13:00", fim: "19:00"}]
+  sexta:   [{inicio: "09:00", fim: "12:00"}, {inicio: "13:00", fim: "19:00"}]
+  sabado:  [{inicio: "08:00", fim: "14:00"}]

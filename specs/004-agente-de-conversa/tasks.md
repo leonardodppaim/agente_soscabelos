@@ -4,22 +4,22 @@
 
 ## Preparação
 
-- [ ] T001 Modelos `Conversa` e `Interpretacao`
-- [ ] T002 [P] `InterpretadorRegras`
+- [x] T001 Modelos `Conversa` e `Interpretacao`
+- [x] T002 [P] `InterpretadorRegras`
 
 ## Testes primeiro
 
-- [ ] T003 [P] Testes de aceitação de marcar, ocupar, confirmar e cancelar
-- [ ] T004 [P] Teste de privacidade do texto enviado ao modelo
+- [x] T003 [P] Testes de aceitação de marcar, ocupar, confirmar e cancelar
+- [x] T004 [P] Teste de privacidade do texto enviado ao modelo
 
 ## Implementação
 
-- [ ] T005 Máquina de estados do agente
-- [ ] T006 `GeminiInterpretador`
-- [ ] T007 Comando `#marcar` do dono
+- [x] T005 Máquina de estados do agente
+- [x] T006 `GeminiInterpretador`
+- [x] T007 Comando `#marcar` do dono
 
 ## Fechamento
 
 - [ ] T008 Revisar contra a definição de pronto
-- [ ] T009 Atualizar README
+- [x] T009 Atualizar README
 
