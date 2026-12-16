@@ -47,4 +47,4 @@ agente-salao
 - Esta constituição prevalece sobre qualquer outra prática.
 - Toda spec e todo plano passam pela checagem dos princípios acima.
 - Versão 1.0 — ratificada em 2026-12-15.
-- Versão 1.1 — 2026-12-16: o princípio "nunca dois clientes no mesmo horário" passa a permitir atendimento simultâneo nos serviços liberados pelo dono, até o limite de cada serviço (pedido do cliente; aguardando aprovação do Léo).
+- Versão 1.1 — 2026-12-16: o princípio "nunca dois clientes no mesmo horário" passa a permitir atendimento simultâneo nos serviços liberados pelo dono, até o limite de cada serviço (pedido do cliente; aprovado pelo Léo em 2026-12-16).

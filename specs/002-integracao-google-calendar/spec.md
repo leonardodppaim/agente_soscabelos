@@ -1,6 +1,6 @@
 # Spec: Integração Google Calendar
 
-- Status: Em revisão (mudança de atendimento simultâneo aguardando aprovação)
+- Status: Aprovada (atendimento simultâneo aprovado pelo Léo em 2026-12-16)
 - Prioridade: MVP
 - Depende de: Configuração do salão
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
