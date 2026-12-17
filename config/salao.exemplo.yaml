@@ -8,24 +8,41 @@ horizonte_dias: 30
 antecedencia_cancelamento_horas: 2
 horas_lembrete: 24
 
+# O agente responde dúvidas das clientes só com o que está aqui (spec 011).
+# descricao, observacoes e preco_a_partir são opcionais. Sem preco, o valor sai "sob consulta".
 servicos:
   - id: corte
     nome: Corte
     duracao_min: 45
     preco: 50
     sinonimos: [cortar, corte de cabelo]
+    descricao: corte feminino ou masculino, com lavagem e finalização.
   - id: escova
     nome: Escova
     duracao_min: 60
     preco: 60
+    preco_a_partir: true
+    descricao: lavagem e escova modelada.
+    observacoes: O valor varia com o comprimento do cabelo.
   - id: coloracao
     nome: Coloração
     duracao_min: 120
     preco: 150
+    preco_a_partir: true
     sinonimos: [pintar, tintura, colorir]
+    descricao: coloração da raiz às pontas com produto profissional.
+    observacoes: Para mudanças grandes de cor, o salão avalia o cabelo antes.
     # Quantos clientes podem fazer este serviço ao mesmo tempo (padrão 1 = um por vez).
     # O dono pode mudar depois pelo WhatsApp: #simultaneo coloracao 2
     max_simultaneos: 1
+
+# Perguntas frequentes (spec 011). tema ajuda a IA a reconhecer a pergunta;
+# palavras são usadas quando a IA está fora do ar. A resposta vai exatamente como escrita.
+perguntas_frequentes:
+  - id: pagamento
+    tema: formas de pagamento aceitas
+    resposta: Aceitamos Pix, dinheiro e cartão de débito ou crédito.
+    palavras: [pix, cartao, credito, debito, pagamento, pagar, dinheiro]
 
 # Folgas, feriados e bloqueios: crie um evento no Google Calendar do salão.
 horario_funcionamento:

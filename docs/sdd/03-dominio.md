@@ -6,7 +6,8 @@
 
 - Cliente (nome, telefone)
 - Profissional (nome, agenda do Google, serviços que faz, horários de trabalho)
-- Serviço (nome, duração, preço, máximo de atendimentos simultâneos)
+- Serviço (nome, duração, preço, "a partir de", descrição, observações, máximo de atendimentos simultâneos)
+- Pergunta frequente (tema, resposta, palavras-chave)
 - Agendamento (cliente, profissional, serviço, início, fim, status, id do evento no Google)
 - Conversa (telefone, mensagens, estado, atendida por humano?)
 - Configuração do salão (horário de funcionamento, regras de antecedência)
@@ -23,6 +24,7 @@
 
 - Agendamento: pendente → confirmado → concluído | cancelado | falta
 - Conversa: com o agente → com humano → encerrada
+- Conversa com o agente, ao marcar: livre → escolhendo horário → pedindo nome (só cliente sem nome guardado) → confirmando
 
 ### Glossário
 
@@ -41,7 +43,7 @@ Importar agenda atual do salão (Google Calendar ou papel?) e lista de clientes,
 | Agendamento | Google Calendar (evento) | Campos extras (cliente, serviço, status) nas propriedades privadas do evento |
 | Profissional | Configuração do salão | Um único profissional (o dono) no MVP |
 | Serviço | Firestore | |
-| Configuração do salão | Firestore | |
-| Cliente | Firestore | Nome e telefone; exclusão a pedido do titular |
+| Configuração do salão | Firestore | Inclui as perguntas frequentes (spec 011) |
+| Cliente | Firestore (`clientes`, um documento por telefone) | Nome informado pela própria cliente na primeira marcação (spec 010); exclusão a pedido do titular |
 | Conversa | Firestore | Estado da conversa, "atendida por humano", últimas mensagens |
 | Log de auditoria | Firestore | Quem criou, mudou ou cancelou cada agendamento |

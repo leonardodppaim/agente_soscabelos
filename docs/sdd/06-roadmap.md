@@ -45,6 +45,8 @@ Cliente aprova escopo e cada entrega; Léo aprova decisões técnicas
 - [Agente de conversa](../../specs/004-agente-de-conversa/spec.md) (depende de: Integração Google Calendar, Integração WhatsApp)
 - [Lembretes](../../specs/005-lembretes/spec.md) (depende de: Agente de conversa)
 - [Atendimento humano](../../specs/006-atendimento-humano/spec.md) (depende de: Integração WhatsApp)
+- [Nome da cliente](../../specs/010-nome-da-cliente/spec.md) (depende de: Agente de conversa)
+- [Dúvidas sobre serviços](../../specs/011-duvidas-sobre-servicos/spec.md) (depende de: Configuração do salão, Agente de conversa)
 
 ### Versão 1.1
 

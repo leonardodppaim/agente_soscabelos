@@ -19,6 +19,16 @@ class Servico(BaseModel):
     preco: float | None = None
     sinonimos: list[str] = []
     max_simultaneos: int = Field(default=1, ge=1, le=10)
+    descricao: str = ""
+    observacoes: str = ""
+    preco_a_partir: bool = False
+
+
+class PerguntaFrequente(BaseModel):
+    id: str
+    tema: str
+    resposta: str
+    palavras: list[str] = []
 
 
 class Faixa(BaseModel):
@@ -45,6 +55,7 @@ class ConfiguracaoSalao(BaseModel):
     horizonte_dias: int = 30
     antecedencia_cancelamento_horas: int = 2
     horas_lembrete: int = 24
+    perguntas_frequentes: list[PerguntaFrequente] = []
 
     @field_validator("horario_funcionamento")
     @classmethod
@@ -63,6 +74,9 @@ class ConfiguracaoSalao(BaseModel):
 
     def servico(self, servico_id: str) -> Servico | None:
         return next((s for s in self.servicos if s.id == servico_id), None)
+
+    def pergunta(self, pergunta_id: str) -> PerguntaFrequente | None:
+        return next((p for p in self.perguntas_frequentes if p.id == pergunta_id), None)
 
 
 @dataclass
@@ -106,12 +120,14 @@ class Interpretacao:
     periodo: str | None = None
     opcao: int | None = None
     confianca: float = 1.0
+    pergunta: str | None = None  # id da pergunta frequente ou "lista_servicos"
+    fora_da_lista: bool = False  # dúvida sobre procedimento não cadastrado
 
 
 @dataclass
 class Conversa:
     contato: str
-    estado: str = "livre"  # livre | escolhendo_horario | confirmando | com_humano
+    estado: str = "livre"  # livre | escolhendo_horario | pedindo_nome | confirmando | com_humano
     acao: str | None = None  # marcar | remarcar | cancelar | lembrete
     servico_id: str | None = None
     opcoes: list[str] = field(default_factory=list)  # ISO datetimes oferecidos
@@ -121,6 +137,7 @@ class Conversa:
     motivo_humano: str | None = None
     procuracao_telefone: str | None = None
     procuracao_nome: str | None = None
+    nome_dispensado: bool = False
     atualizada_em: str | None = None
 
     def reiniciar(self) -> None:

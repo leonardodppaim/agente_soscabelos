@@ -12,6 +12,7 @@ class RepositorioMemoria:
         self.configuracao: ConfiguracaoSalao | None = None
         self.processadas: set[str] = set()
         self.auditoria: list[dict[str, Any]] = []
+        self.clientes: dict[str, str] = {}
 
     def obter_conversa(self, contato: str) -> Conversa | None:
         d = self.conversas.get(contato)
@@ -34,3 +35,9 @@ class RepositorioMemoria:
 
     def registrar_auditoria(self, acao: str, dados: dict[str, Any]) -> None:
         self.auditoria.append({"acao": acao, "em": datetime.now(UTC).isoformat(), **dados})
+
+    def obter_nome_cliente(self, telefone: str) -> str | None:
+        return self.clientes.get(telefone)
+
+    def salvar_nome_cliente(self, telefone: str, nome: str) -> None:
+        self.clientes[telefone] = nome

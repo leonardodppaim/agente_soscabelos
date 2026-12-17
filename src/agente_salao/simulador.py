@@ -169,6 +169,7 @@ class Simulador:
             if inicio:
                 fim = inicio + timedelta(minutes=servico.duracao_min)
                 self.base.cal.criar(NovoAgendamento(inicio, fim, tel, nome, servico))
+                sessao.agente.repo.salvar_nome_cliente(tel, nome)  # cliente que volta
 
     @staticmethod
     def _vaga(agente: Agente, servico, a_partir, hora: int):

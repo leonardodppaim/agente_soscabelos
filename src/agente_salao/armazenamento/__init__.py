@@ -1,4 +1,4 @@
-"""Armazenamento auxiliar: conversas, configuração, auditoria e mensagens processadas."""
+"""Armazenamento auxiliar: conversas, clientes, configuração, auditoria e mensagens processadas."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ class Repositorio(Protocol):
         ...
 
     def registrar_auditoria(self, acao: str, dados: dict[str, Any]) -> None: ...
+    def obter_nome_cliente(self, telefone: str) -> str | None: ...
+    def salvar_nome_cliente(self, telefone: str, nome: str) -> None: ...
 
 
 def criar_repositorio(cfg: Configuracoes) -> Repositorio:
