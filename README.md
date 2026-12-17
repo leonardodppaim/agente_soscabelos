@@ -53,7 +53,7 @@ Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/
 - [Agente de conversa](specs/004-agente-de-conversa/spec.md) — MVP
 - [Lembretes](specs/005-lembretes/spec.md) — MVP
 - [Atendimento humano](specs/006-atendimento-humano/spec.md) — MVP
-- [Simulador web](specs/009-simulador-web/spec.md) — apoio ao MVP (em revisão)
+- [Simulador web](specs/009-simulador-web/spec.md) — apoio ao MVP
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão 1.1
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro
 

@@ -1,6 +1,6 @@
 # Spec: Simulador web
 
-- Status: Em revisão (escrita a pedido do Léo em 2026-12-17; aguardando aprovação do texto)
+- Status: Aprovada pelo Léo em 2026-12-17
 - Prioridade: Apoio ao MVP (demonstração enquanto o WhatsApp não está ligado)
 - Depende de: Integração Google Calendar, Agente de conversa, Lembretes, Atendimento humano
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -52,8 +52,6 @@ Conversa, Agendamento e Configuração do salão (ver [domínio](../../docs/sdd/
 
 ## Decisões tomadas no detalhamento
 
-Propostas pelo dev; valem depois da aprovação desta spec.
-
 - Acesso por link com chave (`/simulador?chave=...`); a chave fica no Secret Manager e o script de implantação mostra o link
 - Cada visitante tem sua sessão, para duas pessoas testando ao mesmo tempo não misturarem as conversas; os horários de todas aparecem na mesma agenda, como na vida real
 - O relógio é o real. O botão de lembretes dispara agora o lembrete que a rotina mandaria um dia antes de cada horário da sessão nos próximos três dias
@@ -65,4 +63,4 @@ Propostas pelo dev; valem depois da aprovação desta spec.
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
 - [x] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo dono do produto
+- [x] Aprovada pelo dono do produto

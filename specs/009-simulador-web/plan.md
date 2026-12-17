@@ -1,7 +1,5 @@
 # Plano técnico: Simulador web
 
-> Plano escrito junto com a spec para não travar o desenvolvimento. Vale depois da aprovação da spec.
-
 ## Contexto técnico
 
 - Python 3.12, FastAPI, pacote `agente_salao` em `src/`
