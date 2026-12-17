@@ -9,13 +9,13 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, time
 from typing import Any, Protocol
 
 import httpx
 
-from ..dominio import Interpretacao, Servico
+from ..dominio import Interpretacao, PerguntaFrequente, Servico
 from .textos import extrair_data, extrair_hora, extrair_periodo, normalizar
 
 log = logging.getLogger(__name__)
@@ -30,8 +30,18 @@ INTENCOES = [
     "escolher_opcao",
     "falar_com_humano",
     "saudacao",
+    "duvida",
     "outro",
 ]
+LISTA_SERVICOS = "lista_servicos"
+
+_PERGUNTA = re.compile(
+    r"\b(quanto (custa|e|fica|sai|tempo|demora|dura)|qual (e )?(o )?(valor|preco)|valor|precos?|"
+    r"demora|duracao|como funciona|como e feit[oa]|o que e|voces fazem|vcs fazem|voce faz|"
+    r"vc faz|fazem|trabalham com|quais (sao )?(os )?servicos|que servicos|tabela)\b"
+)
+_EXISTE = re.compile(r"\b(voces fazem|vcs fazem|voce faz|vc faz|fazem|trabalham com)\b")
+_LISTA = re.compile(r"\b(quais (sao )?(os )?servicos|que servicos|tabela|precos)\b")
 
 
 @dataclass
@@ -40,6 +50,7 @@ class Contexto:
     estado: str
     servicos: list[Servico]
     qtd_opcoes: int = 0
+    perguntas: list[PerguntaFrequente] = field(default_factory=list)
 
 
 class Interpretador(Protocol):
@@ -52,6 +63,15 @@ def identificar_servico(texto: str, servicos: list[Servico]) -> str | None:
         for termo in [s.nome, s.id, *s.sinonimos]:
             if re.search(rf"\b{re.escape(normalizar(termo))}\b", t):
                 return s.id
+    return None
+
+
+def identificar_pergunta(texto: str, perguntas: list[PerguntaFrequente]) -> str | None:
+    t = normalizar(texto)
+    for p in perguntas:
+        for termo in p.palavras:
+            if re.search(rf"\b{re.escape(normalizar(termo))}\b", t):
+                return p.id
     return None
 
 
@@ -75,6 +95,14 @@ class InterpretadorRegras:
             r.intencao = "remarcar"
         elif re.search(r"\b(meus horarios|meu horario|tenho horario|quando e meu|marcado)\b", t):
             r.intencao = "consultar"
+        elif (faq := identificar_pergunta(texto, contexto.perguntas)) and not (r.data or r.hora):
+            r.intencao, r.pergunta = "duvida", faq
+        elif _PERGUNTA.search(t) and not (r.data or r.hora):
+            r.intencao = "duvida"
+            if not r.servico and _EXISTE.search(t) and not _LISTA.search(t):
+                r.fora_da_lista = True
+            elif not r.servico and _LISTA.search(t):
+                r.pergunta = LISTA_SERVICOS
         elif contexto.qtd_opcoes and re.fullmatch(r"(opcao )?\d", t) and 1 <= int(t[-1]) <= 9:
             r.intencao, r.opcao = "escolher_opcao", int(t[-1])
         elif re.fullmatch(r"(oi+|ola|bom dia|boa tarde|boa noite|opa|e ai|eai)\W*", t):
@@ -110,19 +138,23 @@ class InterpretadorRegras:
         return r
 
 
-ESQUEMA = {
-    "type": "OBJECT",
-    "properties": {
-        "intencao": {"type": "STRING", "enum": INTENCOES},
-        "servico": {"type": "STRING", "nullable": True},
-        "data": {"type": "STRING", "nullable": True, "description": "AAAA-MM-DD"},
-        "hora": {"type": "STRING", "nullable": True, "description": "HH:MM, 24 horas"},
-        "periodo": {"type": "STRING", "nullable": True, "enum": ["manha", "tarde", "noite"]},
-        "opcao": {"type": "INTEGER", "nullable": True},
-        "confianca": {"type": "NUMBER"},
-    },
-    "required": ["intencao", "confianca"],
-}
+def esquema(ctx: Contexto) -> dict[str, Any]:
+    perguntas = [p.id for p in ctx.perguntas] + [LISTA_SERVICOS]
+    return {
+        "type": "OBJECT",
+        "properties": {
+            "intencao": {"type": "STRING", "enum": INTENCOES},
+            "servico": {"type": "STRING", "nullable": True},
+            "data": {"type": "STRING", "nullable": True, "description": "AAAA-MM-DD"},
+            "hora": {"type": "STRING", "nullable": True, "description": "HH:MM, 24 horas"},
+            "periodo": {"type": "STRING", "nullable": True, "enum": ["manha", "tarde", "noite"]},
+            "opcao": {"type": "INTEGER", "nullable": True},
+            "pergunta": {"type": "STRING", "nullable": True, "enum": perguntas},
+            "fora_da_lista": {"type": "BOOLEAN", "nullable": True},
+            "confianca": {"type": "NUMBER"},
+        },
+        "required": ["intencao", "confianca"],
+    }
 
 
 class GeminiInterpretador:
@@ -144,6 +176,7 @@ class GeminiInterpretador:
 
     def _instrucoes(self, ctx: Contexto) -> str:
         servicos = ", ".join(f"{s.id} ({s.nome})" for s in ctx.servicos)
+        temas = "; ".join(f"{p.id} ({p.tema})" for p in ctx.perguntas) or "nenhuma"
         return (
             "Você interpreta mensagens de clientes de um salão de beleza no WhatsApp. "
             "Não responda ao cliente: devolva só o JSON pedido.\n"
@@ -152,7 +185,12 @@ class GeminiInterpretador:
             f"Estado da conversa: {ctx.estado}. Opções de horário oferecidas: {ctx.qtd_opcoes}.\n"
             "Intenções: marcar, remarcar, cancelar, consultar (ver horários marcados), "
             "confirmar (sim), negar (não), escolher_opcao (escolheu uma das opções numeradas; "
-            "preencha opcao), falar_com_humano, saudacao, outro.\n"
+            "preencha opcao), falar_com_humano, saudacao, duvida (pergunta sobre um "
+            "procedimento, como funciona, duração, valor, ou uma pergunta frequente), outro.\n"
+            f"Perguntas frequentes cadastradas (use o id em pergunta): {temas}. "
+            f"Use pergunta={LISTA_SERVICOS} quando pedirem a lista de serviços ou de preços. "
+            "Em duvida sobre um procedimento que não está na lista de serviços, use "
+            "fora_da_lista=true e servico=null.\n"
             "Converta datas relativas (amanhã, sexta) para AAAA-MM-DD e horas para HH:MM. "
             "confianca de 0 a 1; use menos de 0.5 quando não tiver certeza."
         )
@@ -164,7 +202,7 @@ class GeminiInterpretador:
             "generationConfig": {
                 "temperature": 0,
                 "responseMimeType": "application/json",
-                "responseSchema": ESQUEMA,
+                "responseSchema": esquema(contexto),
             },
         }
         self.ultimo_pedido = corpo
@@ -180,6 +218,7 @@ class GeminiInterpretador:
     @staticmethod
     def _converter(d: dict[str, Any], ctx: Contexto) -> Interpretacao:
         ids = {s.id for s in ctx.servicos}
+        perguntas = {p.id for p in ctx.perguntas} | {LISTA_SERVICOS}
 
         def _data(v: str | None) -> date | None:
             try:
@@ -202,4 +241,6 @@ class GeminiInterpretador:
             periodo=d.get("periodo"),
             opcao=d.get("opcao"),
             confianca=float(d.get("confianca", 0)),
+            pergunta=d.get("pergunta") if d.get("pergunta") in perguntas else None,
+            fora_da_lista=bool(d.get("fora_da_lista")),
         )

@@ -37,8 +37,16 @@ class Ambiente:
         self._n = 0
 
     def enviar(
-        self, texto: str, contato: str = CLIENTE, nome: str = "Maria Souza", tipo: str = "text"
+        self,
+        texto: str,
+        contato: str = CLIENTE,
+        nome: str = "Maria Souza",
+        tipo: str = "text",
+        nova: bool = False,
     ) -> str:
+        """nova=False simula cliente que já informou o nome antes (spec 010)."""
+        if not nova and contato != DONO and nome and not self.repo.obter_nome_cliente(contato):
+            self.repo.salvar_nome_cliente(contato, nome)
         self._n += 1
         self.agente.processar(
             MensagemRecebida(

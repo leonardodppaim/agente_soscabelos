@@ -1,8 +1,9 @@
-"""Máquina de estados do agente de conversa (specs 004, 005 e 006)."""
+"""Máquina de estados do agente de conversa (specs 004, 005, 006, 010 e 011)."""
 
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -21,8 +22,14 @@ from ..dominio import (
 )
 from ..relogio import Relogio
 from ..whatsapp import CanalMensagens
-from .interpretador import Contexto, Interpretador
-from .textos import data_por_extenso, remover_dados_pessoais
+from .interpretador import LISTA_SERVICOS, Contexto, Interpretador
+from .textos import (
+    data_por_extenso,
+    desistiu,
+    extrair_nome,
+    normalizar,
+    remover_dados_pessoais,
+)
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +70,7 @@ class Turno:
     cliente_nome: str
     pelo_dono: bool
     respostas: list[str]
+    nome_salvo: bool = False
 
     def dizer(self, texto: str) -> None:
         self.respostas.append(texto)
@@ -104,22 +112,28 @@ class Agente:
             return
 
         pelo_dono = bool(dono and msg.contato == dono and conversa.procuracao_telefone)
+        nome_salvo = None if pelo_dono else self.repo.obter_nome_cliente(msg.contato)
         turno = Turno(
             msg=msg,
             conversa=conversa,
             cliente_tel=conversa.procuracao_telefone if pelo_dono else msg.contato,
-            cliente_nome=(conversa.procuracao_nome if pelo_dono else msg.nome_perfil) or "Cliente",
+            cliente_nome=(conversa.procuracao_nome if pelo_dono else nome_salvo or msg.nome_perfil)
+            or "Cliente",
             pelo_dono=pelo_dono,
             respostas=[],
+            nome_salvo=bool(nome_salvo),
         )
         if msg.tipo != "text" or not msg.texto:
             turno.dizer("Por enquanto eu só entendo mensagens de texto. Pode escrever, por favor?")
+        elif conversa.estado == "pedindo_nome" and not pelo_dono:
+            self._receber_nome(turno)  # o nome não passa pelo modelo de IA (spec 010)
         else:
             contexto = Contexto(
                 hoje=agora.date(),
                 estado=conversa.estado,
                 servicos=self.config.servicos,
                 qtd_opcoes=len(conversa.opcoes),
+                perguntas=self.config.perguntas_frequentes,
             )
             nomes = [n for n in (msg.nome_perfil, turno.cliente_nome) if n and n != "Cliente"]
             texto_limpo = remover_dados_pessoais(msg.texto, nomes)
@@ -174,6 +188,10 @@ class Agente:
             t.conversa = c
             return
 
+        if i.intencao == "duvida":
+            self._responder_duvida(t, i)
+            return
+
         if c.estado == "confirmando":
             if i.intencao == "confirmar":
                 c.falhas = 0
@@ -222,7 +240,8 @@ class Agente:
             nomes = ", ".join(s.nome for s in self.config.servicos)
             t.dizer(
                 f"Olá! Sou o assistente do {self.config.nome}. Posso marcar, remarcar, "
-                f"cancelar ou consultar seus horários. Serviços: {nomes}. Como posso ajudar?"
+                f"cancelar ou consultar seus horários e tirar dúvidas sobre os serviços. "
+                f"Serviços: {nomes}. Como posso ajudar?"
             )
         elif i.intencao == "confirmar":
             t.dizer("Não tenho nada pendente para confirmar. Quer marcar um horário?")
@@ -234,7 +253,8 @@ class Agente:
             else:
                 t.dizer(
                     "Desculpe, não entendi. Posso marcar, remarcar, cancelar ou consultar "
-                    'horários. Por exemplo: "quero um corte amanhã à tarde".'
+                    "horários e tirar dúvidas sobre os serviços. "
+                    'Por exemplo: "quero um corte amanhã à tarde".'
                 )
 
     # ------------------------------------------------------------------ marcar
@@ -359,15 +379,111 @@ class Agente:
             if not t.conversa.opcoes:
                 self._oferecer(t, servico, dia + timedelta(days=1), procurar_dias=True)
 
-    def _pedir_confirmacao(self, t: Turno, inicio: datetime) -> None:
+    def _pedir_confirmacao(self, t: Turno, inicio: datetime, prefixo: str = "") -> None:
         c = t.conversa
         servico = self.config.servico(c.servico_id or "")
         c.escolhido = inicio.isoformat()
+        if c.acao != "remarcar" and not (t.pelo_dono or t.nome_salvo or c.nome_dispensado):
+            c.estado, c.falhas = "pedindo_nome", 0
+            t.dizer(
+                "Para deixar o horário reservado no seu nome, como você se chama? "
+                "(Só o nome, por favor.)"
+            )
+            return
         c.estado = "confirmando"
         verbo = "remarcar para" if c.acao == "remarcar" else "marcar"
         nome = servico.nome if servico else "o serviço"
         para = f" para {t.cliente_nome}" if t.pelo_dono else ""
-        t.dizer(f"Posso {verbo} {nome}{para} em {fmt_quando(inicio)}? Responda SIM para confirmar.")
+        t.dizer(
+            f"{prefixo}Posso {verbo} {nome}{para} em {fmt_quando(inicio)}? "
+            "Responda SIM para confirmar."
+        )
+
+    # ------------------------------------------------------------------ nome (spec 010)
+    def _receber_nome(self, t: Turno) -> None:
+        c = t.conversa
+        texto = t.msg.texto
+        if re.search(r"\b(atendente|humano|pessoa)\b", normalizar(texto)):
+            t.dizer("Certo! Vou chamar o responsável do salão. Ele te responde por aqui em breve.")
+            self.passar_para_humano(c, "cliente pediu para falar com uma pessoa", t.cliente_nome)
+            return
+        if desistiu(texto):
+            c.reiniciar()
+            t.dizer("Tudo bem, não marquei nada. Se quiser outro horário, é só chamar.")
+            return
+        if not c.escolhido:
+            c.reiniciar()
+            t.dizer("Vamos recomeçar: qual serviço e qual dia você quer?")
+            return
+        inicio = datetime.fromisoformat(c.escolhido)
+        nome = extrair_nome(texto)
+        if nome:
+            self.repo.salvar_nome_cliente(t.cliente_tel, nome)
+            t.cliente_nome, t.nome_salvo = nome, True
+            self._pedir_confirmacao(t, inicio, prefixo=f"Obrigado, {nome}! ")
+            return
+        c.falhas += 1
+        if c.falhas < 2:
+            t.dizer('Não entendi o nome. Pode me dizer só o seu nome? Por exemplo: "Ana Souza".')
+            return
+        c.falhas, c.nome_dispensado = 0, True
+        perfil = t.msg.nome_perfil
+        self._pedir_confirmacao(
+            t, inicio, prefixo=f"Sem problema, vou usar o nome {perfil}. " if perfil else ""
+        )
+
+    # ------------------------------------------------------------------ dúvidas (spec 011)
+    @staticmethod
+    def _valor(s: Servico) -> str:
+        if s.preco is None:
+            return "sob consulta"
+        reais = f"{s.preco:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        return f"{'a partir de ' if s.preco_a_partir else ''}R$ {reais}"
+
+    def _ficha(self, s: Servico) -> str:
+        linhas = [s.nome + (f": {s.descricao}" if s.descricao else "")]
+        linhas.append(f"Duração: cerca de {s.duracao_min} min")
+        linhas.append(f"Valor: {self._valor(s)}")
+        if s.observacoes:
+            linhas.append(s.observacoes)
+        return "\n".join(linhas)
+
+    def _responder_duvida(self, t: Turno, i: Interpretacao) -> None:
+        c = t.conversa
+        c.falhas = 0
+        livre = c.estado == "livre"
+        faq = self.config.pergunta(i.pergunta) if i.pergunta else None
+        servico = self.config.servico(i.servico) if i.servico else None
+        if not (faq or servico or i.fora_da_lista or i.pergunta == LISTA_SERVICOS):
+            servico = self.config.servico(c.servico_id or "")
+        if faq:
+            t.dizer(faq.resposta)
+        elif servico:
+            if livre:
+                c.servico_id = servico.id
+                t.dizer(self._ficha(servico) + "\nQuer marcar? É só me dizer o dia.")
+            else:
+                t.dizer(self._ficha(servico))
+        elif i.fora_da_lista:
+            if t.pelo_dono:
+                t.dizer("Esse procedimento não está cadastrado nos serviços.")
+                return
+            t.dizer(
+                "Sobre esse procedimento eu prefiro que o responsável do salão te responda. "
+                "Vou chamá-lo, e ele te responde por aqui em breve."
+            )
+            self.passar_para_humano(c, "dúvida sobre procedimento não cadastrado", t.cliente_nome)
+            return
+        else:
+            lista = "\n".join(
+                f"- {s.nome}: cerca de {s.duracao_min} min, {self._valor(s)}"
+                for s in self.config.servicos
+            )
+            t.dizer(f"Nossos serviços:\n{lista}\nQuer marcar algum? É só me dizer qual e o dia.")
+        if c.estado == "escolhendo_horario" and c.opcoes:
+            t.dizer("Para continuar, responda com o número da opção de horário.")
+        elif c.estado == "confirmando":
+            t.dizer("Seu horário ainda não está confirmado: responda SIM para confirmar.")
 
     # ------------------------------------------------------------------ executar
     def _executar_pendente(self, t: Turno) -> None:

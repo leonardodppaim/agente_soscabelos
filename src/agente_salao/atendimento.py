@@ -78,6 +78,8 @@ def executar_comando_dono(agente: Agente, texto: str) -> None:
         conversa.reiniciar()
         conversa.procuracao_telefone, conversa.procuracao_nome = tel, nome
         agente._salvar(conversa)
+        if not agente.repo.obter_nome_cliente(tel):
+            agente.repo.salvar_nome_cliente(tel, nome)
         agente.processar(
             MensagemRecebida(id="", contato=dono, texto=pedido.strip() or "quero marcar")
         )

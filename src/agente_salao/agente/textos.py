@@ -56,6 +56,45 @@ def remover_dados_pessoais(texto: str, nomes: list[str] | None = None) -> str:
     return limpo
 
 
+_PREFIXOS_NOME = re.compile(
+    r"^(?:(?:oi|ola|olá|bom dia|boa tarde|boa noite)[,!.\s]+)?"
+    r"(?:(?:o\s+)?meu nome (?:e|é)|me chamo|eu sou (?:a|o)|sou (?:a|o)|sou|"
+    r"(?:e|é) (?:a|o)|aqui (?:e|é) (?:a|o)|pode (?:ser|colocar))[:,\s]+",
+    re.IGNORECASE,
+)
+_NAO_E_NOME = {
+    "sim", "nao", "ok", "oi", "ola", "pode", "isso", "s", "n", "beleza", "certo",
+    "confirmo", "obrigada", "obrigado", "quero", "marcar", "agendar", "horario",
+    "cancelar", "remarcar", "amanha", "hoje", "corte", "escova", "tudo", "bem",
+}  # fmt: skip
+_PARTICULAS = {"da", "de", "do", "das", "dos", "e"}
+
+
+def extrair_nome(texto: str) -> str | None:
+    """Lê o nome que a cliente informou, sem IA. Devolve None se não parecer um nome."""
+    t = re.sub(r"\s+", " ", texto).strip().strip(".!,;:")
+    t = _PREFIXOS_NOME.sub("", t).strip().strip(".!,;:")
+    if not (2 <= len(t) <= 60) or not re.fullmatch(r"[^\W\d_]+(?:[ '.-]+[^\W\d_]+)*\.?", t):
+        return None
+    palavras = t.split()
+    if len(palavras) > 6 or any(normalizar(p) in _NAO_E_NOME for p in palavras):
+        return None
+    if t.islower() or t.isupper():
+        t = " ".join(
+            p.lower() if i and p.lower() in _PARTICULAS else p.capitalize()
+            for i, p in enumerate(t.split())
+        )
+    return t
+
+
+def desistiu(texto: str) -> bool:
+    t = normalizar(texto).strip(" .!")
+    return bool(
+        re.fullmatch(r"(n|nao|não|nao quero|desisto|deixa|deixa pra la|esquece|cancela(r)?)", t)
+        or t.startswith("nao ")
+    )
+
+
 def extrair_data(texto: str, hoje: date) -> date | None:
     t = normalizar(texto)
     if "depois de amanha" in t:

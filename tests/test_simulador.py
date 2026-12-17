@@ -102,7 +102,8 @@ def test_marcacao_vai_para_a_agenda_sem_whatsapp(amb):
     s = nova_sessao(c)
     maria = tel(s, "Maria")
     falar(c, s, maria, "quero um corte amanhã à tarde")
-    falar(c, s, maria, "1")
+    assert "como você se chama" in falar(c, s, maria, "1")[-1]["texto"]  # cliente nova
+    falar(c, s, maria, "Maria Souza")
     saidas = falar(c, s, maria, "sim")
     assert "Pronto!" in saidas[-1]["texto"] and saidas[-1]["para"] == maria
     assert [e.nome_cliente for e in eventos_de(amb, {maria})] == ["Maria Souza"]
@@ -169,6 +170,7 @@ def test_recomecar(amb):
     maria = tel(s, "Maria")
     falar(c, s, maria, "quero um corte amanhã à tarde")
     falar(c, s, maria, "1")
+    falar(c, s, maria, "Maria")
     falar(c, s, maria, "sim")
     assert len(eventos_de(amb, telefones(s))) == 4
     r = c.post("/simulador/api/recomecar", headers=H, json={"sessao": s["sessao"]})
@@ -185,3 +187,12 @@ def test_sessao_nova_remove_eventos_de_sessoes_que_sumiram(amb):
     nova = nova_sessao(reiniciado)
     assert not eventos_de(amb, telefones(antiga))
     assert len(eventos_de(amb, telefones(nova))) == 3
+
+
+def test_clientes_com_horario_ja_tem_nome_guardado(amb):
+    c = http(amb)
+    s = nova_sessao(c)
+    ana = tel(s, "Ana")
+    falar(c, s, ana, "quero uma escova sexta de manhã")
+    saidas = falar(c, s, ana, "1")
+    assert "Posso marcar Escova" in saidas[-1]["texto"]

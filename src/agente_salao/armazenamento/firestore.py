@@ -40,3 +40,12 @@ class RepositorioFirestore:
         self.db.collection("auditoria").add(
             {"acao": acao, "em": firestore.SERVER_TIMESTAMP, **dados}
         )
+
+    def obter_nome_cliente(self, telefone: str) -> str | None:
+        doc = self.db.collection("clientes").document(telefone).get()
+        return (doc.to_dict() or {}).get("nome") if doc.exists else None
+
+    def salvar_nome_cliente(self, telefone: str, nome: str) -> None:
+        self.db.collection("clientes").document(telefone).set(
+            {"nome": nome, "atualizado_em": firestore.SERVER_TIMESTAMP}
+        )

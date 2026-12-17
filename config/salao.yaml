@@ -8,6 +8,12 @@ horizonte_dias: 30
 antecedencia_cancelamento_horas: 2
 horas_lembrete: 24
 
+# Dúvidas das clientes (spec 011): o agente responde só com o que está aqui.
+# Campos opcionais por serviço (preencha com os dados reais do salão):
+#   descricao: o que é e como funciona
+#   observacoes: avisos (ex.: "o valor varia com o comprimento")
+#   preco_a_partir: true quando o preço é "a partir de"
+# Sem preco, o valor sai "sob consulta". Procedimento fora desta lista vai para o dono.
 servicos:
   - id: corte
     nome: Corte
@@ -26,6 +32,14 @@ servicos:
     # Quantos clientes podem fazer este serviço ao mesmo tempo (padrão 1 = um por vez).
     # O dono pode mudar depois pelo WhatsApp: #simultaneo coloracao 2
     max_simultaneos: 1
+
+# Perguntas frequentes (pagamento, endereço etc.). A resposta vai exatamente como escrita.
+# Exemplo:
+#   - id: pagamento
+#     tema: formas de pagamento aceitas
+#     resposta: Aceitamos Pix, dinheiro e cartão.
+#     palavras: [pix, cartao, pagamento, pagar]
+perguntas_frequentes: []
 
 # Folgas, feriados e bloqueios: crie um evento no Google Calendar do salão.
 horario_funcionamento:

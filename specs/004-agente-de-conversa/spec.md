@@ -43,7 +43,7 @@ Conversa, Cliente, Agendamento, Serviço (ver [domínio](../../docs/sdd/03-domin
 
 - Pagamento ou sinal
 - Lista de espera (depois do MVP)
-- Conversa sobre preços além do cadastrado
+- Conversa sobre preços além do cadastrado (dúvidas sobre o que está cadastrado: ver [spec 011](../011-duvidas-sobre-servicos/spec.md))
 
 ## Decisões tomadas no detalhamento
 
@@ -51,7 +51,7 @@ Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovaç�
 
 - O modelo de IA só interpreta a mensagem (intenção, serviço, data, hora). Quem decide e consulta a agenda é o código, com regras fixas
 - A conversa expira após 2 horas sem resposta e recomeça do zero
-- Nome do cliente vem do perfil do WhatsApp; se não houver, o evento usa "Cliente" e o telefone
+- Nome do cliente: o agente pergunta na primeira marcação e guarda (ver [spec 010](../010-nome-da-cliente/spec.md)); sem nome informado, usa o do perfil do WhatsApp ou "Cliente" e o telefone
 - Camada gratuita do Gemini: com algumas centenas de conversas por mês, o uso fica muito abaixo dos limites diários
 
 ## Checklist de revisão da spec
