@@ -29,6 +29,7 @@ class Configuracoes(BaseSettings):
     whatsapp_verify_token: str = ""
     whatsapp_api_versao: str = "v24.0"
     whatsapp_modelo_lembrete: str = "lembrete_agendamento"
+    whatsapp_modelo_aviso: str = "aviso_agendamento"
     whatsapp_idioma_modelo: str = "pt_BR"
 
     gemini_api_key: str = ""

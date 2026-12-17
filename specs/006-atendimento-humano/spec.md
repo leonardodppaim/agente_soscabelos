@@ -24,6 +24,8 @@ Passar a conversa para o dono quando o agente não deve ou não consegue resolve
 - [ ] Dado uma conversa com humano sem mensagens há 12 horas, quando o cliente escreve de novo, então volta para o agente
 - [ ] Dado o dono que envia "#responder <telefone>: <texto>", quando o agente recebe, então o texto é enviado ao cliente em nome do salão
 - [ ] Dado o dono que envia "#ajuda", quando o agente recebe, então responde com a lista de comandos
+- [ ] Dado o dono que marca ou remarca um horário para um cliente com `#marcar` e confirma com SIM, quando o horário entra na agenda, então o cliente é avisado com um modelo de mensagem aprovado (o dono costuma marcar por alguém que não falou com o salão nas últimas 24 horas) e o dono recebe a confirmação — **pendente de aprovação do Léo**
+- [ ] Dado o dono que marca para um cliente e o aviso ao cliente falha (por exemplo, modelo ainda não aprovado ou número sem WhatsApp), quando o horário entra na agenda, então o agendamento continua valendo, o dono recebe a confirmação e também "Marcado, mas não consegui avisar o cliente pelo WhatsApp.", a falha fica na auditoria e a conversa do dono volta ao início (um novo SIM não tenta marcar de novo) — **pendente de aprovação do Léo**
 
 ## Entidades envolvidas
 
@@ -45,6 +47,7 @@ Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovaç�
 - Comandos do dono, enviados do telefone pessoal dele para o número do salão: `#assumir <telefone>`, `#devolver <telefone>`, `#responder <telefone>: <texto>`, `#agenda` (horários de hoje e amanhã), `#marcar <telefone> <nome>: <pedido>`, `#servicos`, `#simultaneo <serviço> <número>`, `#ajuda`
 - Com o número do salão na API oficial, o dono responde pelos comandos acima. A Meta oferece a coexistência (app WhatsApp Business e API no mesmo número), que pode substituir o `#responder` depois
 - Agendamentos de balcão: o dono cria o evento direto no Google Calendar; o sistema respeita, como qualquer evento
+- Aviso ao cliente no `#marcar` (**pendente de aprovação do Léo**): modelo `aviso_agendamento`, ver [spec 003](../003-integracao-whatsapp/spec.md). Falha no aviso nunca desfaz o agendamento; o dono avisa o cliente por outro meio
 
 ## Checklist de revisão da spec
 

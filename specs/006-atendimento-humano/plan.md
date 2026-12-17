@@ -24,6 +24,7 @@ Campo `estado=com_humano`, `motivo_humano` e `humano_desde` na `Conversa`.
 
 - Função `passar_para_humano(conversa, motivo)`
 - Roteador de comandos do dono (mensagens vindas de `telefone_dono`)
+- Aviso ao cliente no `#marcar` (pendente de aprovação da spec): `Agente._avisar_cliente` envia o modelo `aviso_agendamento` (configurável em `WHATSAPP_MODELO_AVISO`) com `CanalMensagens.enviar_modelo`. Qualquer exceção do envio é registrada no log e na auditoria (`aviso_cliente_falhou`, sem o texto do erro) e vira a resposta extra ao dono; o agendamento, a confirmação e a limpeza da conversa seguem normalmente
 
 ## Estratégia de testes
 
@@ -31,4 +32,5 @@ Testes de aceitação com `CanalFake` para cada comando e para o silêncio do ag
 
 ## Riscos
 
+- Modelo `aviso_agendamento` ainda não aprovado na Meta: o envio falha e o dono é avisado para falar com o cliente por outro meio; nada se perde
 - O dono não consegue responder pelo app comum enquanto o número estiver só na API: no MVP ele usa `#responder` do telefone pessoal; avaliar a coexistência da Meta depois.

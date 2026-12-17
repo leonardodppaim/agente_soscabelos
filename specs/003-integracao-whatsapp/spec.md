@@ -23,6 +23,7 @@ Receber as mensagens dos clientes pela API oficial do WhatsApp (Meta Cloud API) 
 - [ ] Dado uma mensagem que não é texto (áudio, foto), quando chega, então o cliente recebe um pedido educado para escrever em texto
 - [ ] Dado qualquer pessoa, quando abre `/privacidade` (ou `/exclusao-de-dados`), então vê a política de privacidade do salão conforme a LGPD, com como pedir a exclusão dos dados (exigida pela Meta para publicar o app)
 - [ ] Dado um lembrete a enviar fora da janela de 24 horas, quando ele é enviado, então usa um modelo de mensagem aprovado
+- [ ] Dado um aviso de agendamento feito pelo dono para um cliente (`#marcar`, spec 006), quando ele é enviado, então usa um modelo de mensagem aprovado, porque o cliente pode estar fora da janela de 24 horas — **pendente de aprovação do Léo**
 
 ## Entidades envolvidas
 
@@ -47,6 +48,7 @@ Valores padrão propostos pelo dev; todos configuráveis e sujeitos à aprovaç�
 - Cliente identificado pelo telefone (`wa_id`); quando a Meta mandar só o identificador de usuário (usuários com nome de usuário), ele é usado no lugar
 - Retenção dos dados declarada na política: até 12 meses após o último atendimento (valor proposto; ajustar com o cliente)
 - Modelo de lembrete: `lembrete_agendamento`, em português, com nome, serviço, data e hora
+- Modelo de aviso de agendamento (**pendente de aprovação do Léo**): `aviso_agendamento`, categoria Utilidade, em português, com nome, serviço, nome do salão, situação (`marcado` ou `remarcado`), data e hora. Corpo proposto: `Olá, {{1}}! Seu horário de {{2}} no {{3}} está {{4}} para {{5}}, às {{6}}.`
 
 ## Checklist de revisão da spec
 

@@ -77,6 +77,7 @@ class Agente:
         repositorio: Repositorio,
         interpretador: Interpretador,
         relogio: Relogio,
+        modelo_aviso: str = "aviso_agendamento",
     ) -> None:
         self.config = config
         self.cal = calendario
@@ -84,6 +85,7 @@ class Agente:
         self.repo = repositorio
         self.interp = interpretador
         self.relogio = relogio
+        self.modelo_aviso = modelo_aviso
 
     # ------------------------------------------------------------------ entrada
     def processar(self, msg: MensagemRecebida) -> None:
@@ -443,15 +445,35 @@ class Agente:
             "Você vai receber um lembrete um dia antes."
         )
         if t.pelo_dono and t.cliente_tel.isdigit():
-            self.canal.enviar_texto(
-                t.cliente_tel,
-                f"Olá, {t.cliente_nome}! Seu horário de "
-                f"{servico.nome} no {self.config.nome} está {texto} para "
-                f"{fmt_quando(inicio)}.",
-            )
+            self._avisar_cliente(t, ag.id_evento, servico, texto, inicio)
         c.reiniciar()
         if t.pelo_dono:
             c.procuracao_telefone = c.procuracao_nome = None
+
+    def _avisar_cliente(
+        self, t: Turno, id_evento: str, servico: Servico, situacao: str, inicio: datetime
+    ) -> None:
+        """Avisa o cliente de um horário marcado pelo dono (specs 003 e 006).
+
+        Usa modelo aprovado, porque o cliente pode estar fora da janela de 24 horas. Uma falha
+        aqui nunca desfaz o agendamento: o dono é avisado para falar com o cliente por outro meio.
+        """
+        parametros = [
+            t.cliente_nome,
+            servico.nome,
+            self.config.nome,
+            situacao,
+            data_por_extenso(inicio.date()),
+            fmt_hora(inicio),
+        ]
+        try:
+            self.canal.enviar_modelo(t.cliente_tel, self.modelo_aviso, parametros)
+        except Exception:  # noqa: BLE001
+            log.exception("Falha ao avisar o cliente do evento %s", id_evento)
+            self.repo.registrar_auditoria(
+                "aviso_cliente_falhou", {"evento": id_evento, "cliente": t.cliente_tel}
+            )
+            t.dizer("Marcado, mas não consegui avisar o cliente pelo WhatsApp.")
 
     # ------------------------------------------------------------------ remarcar/cancelar
     def _proximo_agendamento(self, t: Turno) -> Agendamento | None:

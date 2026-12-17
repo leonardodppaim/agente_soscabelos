@@ -37,6 +37,12 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - Categoria: **Utilidade**; idioma: **Português (BR)**
    - Corpo: `Olá, {{1}}! Lembrete do seu horário de {{2}} em {{3}}, às {{4}}. Você confirma? Responda SIM para confirmar ou NÃO para remarcar ou cancelar.`
    - Exemplos: `Maria`, `Corte`, `quarta-feira, 13 de janeiro`, `10:00`
+6. Modelo de aviso de agendamento (usado quando o dono marca para um cliente com `#marcar`): crie também
+   - Nome: `aviso_agendamento`
+   - Categoria: **Utilidade**; idioma: **Português (BR)**
+   - Corpo: `Olá, {{1}}! Seu horário de {{2}} no {{3}} está {{4}} para {{5}}, às {{6}}.`
+   - Exemplos: `Maria`, `Corte`, `Salão Exemplo`, `marcado`, `quarta-feira, 13 de janeiro`, `10:00`
+   - Enquanto ele não for aprovado, o `#marcar` funciona, mas o dono recebe "Marcado, mas não consegui avisar o cliente pelo WhatsApp."
 
 ## 5. Implantar (15 min, no navegador)
 

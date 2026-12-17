@@ -117,7 +117,8 @@ def test_dono_marca_para_cliente(amb):
     assert "Pronto!" in r
     [ev] = amb.cal.eventos.values()
     assert ev.telefone == "5511977776666" and ev.nome_cliente == "João Lima"
-    assert "João Lima" in amb.canal.ultimo_para("5511977776666")
+    [(contato, _, parametros)] = amb.canal.modelos
+    assert contato == "5511977776666" and parametros[0] == "João Lima"
     assert amb.conversa(DONO).procuracao_telefone is None
 
 
@@ -165,3 +166,52 @@ def test_gemini_com_falha_usa_regras(amb):
     )
     ctx = Contexto(hoje=dt(12, 10).date(), estado="livre", servicos=amb.config.servicos)
     assert interp.interpretar("quero cancelar", ctx).intencao == "cancelar"
+
+
+def test_dono_marca_e_aviso_ao_cliente_falha(amb):
+    """Spec 006: falha ao avisar o cliente não desfaz nem esconde o agendamento."""
+    from agente_salao.whatsapp.meta import ErroEnvioWhatsApp
+
+    joana = "5511977776666"
+    texto_original, modelo_original = amb.canal.enviar_texto, amb.canal.enviar_modelo
+
+    def falhar_para_joana(original):
+        def enviar(contato, *args):
+            if contato == joana:
+                raise ErroEnvioWhatsApp('{"error":{"code":131047}}')
+            original(contato, *args)
+
+        return enviar
+
+    amb.canal.enviar_texto = falhar_para_joana(texto_original)
+    amb.canal.enviar_modelo = falhar_para_joana(modelo_original)
+
+    r = amb.enviar("#marcar 5511977776666 Joana: corte quarta às 15h", contato=DONO, nome="Dono")
+    assert "Posso marcar Corte para Joana" in r
+    amb.enviar("sim", contato=DONO, nome="Dono")
+
+    [ev] = amb.cal.eventos.values()
+    assert ev.telefone == joana and ev.nome_cliente == "Joana"
+    respostas = amb.canal.textos_para(DONO)
+    assert any("Pronto! Corte marcado" in t for t in respostas)
+    assert "Marcado, mas não consegui avisar o cliente pelo WhatsApp." in respostas[-1]
+    conversa = amb.conversa(DONO)
+    assert conversa.estado == "livre" and conversa.procuracao_telefone is None
+    assert any(a["acao"] == "aviso_cliente_falhou" for a in amb.repo.auditoria)
+
+
+def test_dono_marca_e_cliente_recebe_modelo_aprovado(amb):
+    """Spec 003: fora da janela de 24 horas, só modelos aprovados."""
+    amb.enviar("#marcar 5511977776666 Joana: corte quarta às 15h", contato=DONO, nome="Dono")
+    amb.enviar("sim", contato=DONO, nome="Dono")
+    assert amb.canal.textos_para("5511977776666") == []
+    [(contato, nome, parametros)] = amb.canal.modelos
+    assert contato == "5511977776666" and nome == "aviso_agendamento"
+    assert parametros == [
+        "Joana",
+        "Corte",
+        amb.config.nome,
+        "marcado",
+        "quarta-feira, 13 de janeiro",
+        "15:00",
+    ]

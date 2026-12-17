@@ -54,6 +54,7 @@ def montar_dependencias(cfg: Configuracoes) -> Dependencias:
         repo,
         interpretador,
         RelogioSistema(config.fuso),
+        modelo_aviso=cfg.whatsapp_modelo_aviso,
     )
     return Dependencias(cfg, agente, repo)
 
