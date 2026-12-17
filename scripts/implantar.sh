@@ -54,6 +54,7 @@ pedir_segredo whatsapp-app-secret "Chave secreta do app da Meta (App Secret)"
 pedir_segredo gemini-api-key "Chave da Gemini API"
 segredo_existe whatsapp-verify-token || gravar_segredo whatsapp-verify-token "$(openssl rand -hex 16)"
 segredo_existe tarefa-token || gravar_segredo tarefa-token "$(openssl rand -hex 24)"
+segredo_existe simulador-chave || gravar_segredo simulador-chave "$(openssl rand -hex 16)"
 
 # Ao reimplantar, os valores atuais viram padrão: basta apertar Enter.
 ATUAL="$(gcloud run services describe "$SERVICO" --region "$REGIAO" --format=json 2>/dev/null || true)"
@@ -79,7 +80,7 @@ echo "==> Implantando no Cloud Run (leva alguns minutos)"
 gcloud run deploy "$SERVICO" --source . --region "$REGIAO" --service-account "$SA" \
   --allow-unauthenticated --max-instances 1 --memory 512Mi \
   --set-env-vars "AMBIENTE=$AMBIENTE,CALENDARIO=google,CANAL=meta,INTERPRETADOR=gemini,ARMAZENAMENTO=firestore,FIRESTORE_PROJETO=$PROJETO,GOOGLE_CALENDAR_ID=$CAL_ID,WHATSAPP_PHONE_NUMBER_ID=$PHONE_ID,TELEFONE_DONO=$DONO,WHATSAPP_WABA_ID=$WABA_ID" \
-  --set-secrets "WHATSAPP_TOKEN=whatsapp-token:latest,WHATSAPP_APP_SECRET=whatsapp-app-secret:latest,WHATSAPP_VERIFY_TOKEN=whatsapp-verify-token:latest,GEMINI_API_KEY=gemini-api-key:latest,TAREFA_TOKEN=tarefa-token:latest"
+  --set-secrets "WHATSAPP_TOKEN=whatsapp-token:latest,WHATSAPP_APP_SECRET=whatsapp-app-secret:latest,WHATSAPP_VERIFY_TOKEN=whatsapp-verify-token:latest,GEMINI_API_KEY=gemini-api-key:latest,TAREFA_TOKEN=tarefa-token:latest,SIMULADOR_CHAVE=simulador-chave:latest"
 
 echo "==> Inscrevendo a conta do WhatsApp no app (sem isso a Meta não envia as mensagens)"
 if [[ -n "$WABA_ID" ]]; then
@@ -113,3 +114,10 @@ echo "  Token de verificação: $(gcloud secrets versions access latest --secret
 echo "  Depois, assine o campo 'messages'."
 echo
 echo "Política de privacidade (para publicar o app na Meta): $URL/privacidade"
+echo
+if [[ "$AMBIENTE" == "producao" ]]; then
+  echo "Simulador web: desligado em produção."
+else
+  echo "Simulador web (mande este link para testar pelo navegador; ele usa a agenda configurada):"
+  echo "  $URL/simulador?chave=$(gcloud secrets versions access latest --secret=simulador-chave)"
+fi

@@ -41,7 +41,7 @@ Conversa, Agendamento e Configuração do salão (ver [domínio](../../docs/sdd/
 
 - Nunca enviar mensagens reais de WhatsApp pelo simulador
 - O simulador só escreve na agenda configurada no serviço, que hoje é a agenda de testes; ele fica desligado em produção
-- Nenhum dado de cliente real aparece no simulador além do título dos eventos da agenda de testes
+- Nenhum dado de cliente real aparece no simulador: eventos que não são da sessão aparecem só como ocupados, sem título nem nome
 - Números fictícios têm 10 dígitos e começam com 999, um formato que nenhum telefone real tem
 
 ## Fora de escopo deste módulo

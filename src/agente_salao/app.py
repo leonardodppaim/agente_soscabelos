@@ -19,6 +19,7 @@ from .configuracoes import Configuracoes, obter_configuracoes
 from .lembretes import enviar_lembretes
 from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
+from .simulador import registrar_simulador
 from .whatsapp import (
     assinatura_valida,
     criar_canal,
@@ -123,6 +124,7 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
             raise HTTPException(status_code=401, detail="token inválido")
         return {"enviados": enviar_lembretes(d.agente, d.cfg.whatsapp_modelo_lembrete)}
 
+    registrar_simulador(app, deps)
     return app
 
 

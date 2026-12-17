@@ -79,6 +79,30 @@ cd ~/agente_soscabelos && git pull
 PROJETO=ID-DO-PROJETO bash scripts/implantar.sh   # Enter mantém os valores atuais
 ```
 
+## Simulador web (para testar sem WhatsApp)
+
+O serviço tem uma página onde dá para conversar com o agente como se fosse uma cliente, pelo navegador do celular ou do computador ([spec 009](../specs/009-simulador-web/spec.md)).
+
+- O link aparece no fim do script de implantação: `<URL do serviço>/simulador?chave=...`. Quem não tiver a chave não entra.
+- Cada pessoa que abre o link recebe cinco clientes fictícias e um dono fictício. Nenhuma mensagem sai pelo WhatsApp.
+- Os horários marcados entram de verdade na agenda configurada em `GOOGLE_CALENDAR_ID`. Use o simulador só enquanto essa agenda for de testes.
+- Horários de outras pessoas aparecem só como "ocupado", sem nome.
+- Com `AMBIENTE=producao` o simulador fica desligado.
+
+Para ver o link de novo:
+
+```bash
+URL="$(gcloud run services describe agente-salao --region us-central1 --format='value(status.url)')"
+echo "$URL/simulador?chave=$(gcloud secrets versions access latest --secret=simulador-chave)"
+```
+
+Para trocar a chave (o link antigo para de funcionar), apague o segredo e rode o script de novo:
+
+```bash
+gcloud secrets delete simulador-chave
+PROJETO=ID-DO-PROJETO bash scripts/implantar.sh
+```
+
 ## 7. Ajustar o salão
 
 Edite `config/salao.yaml` (nome, serviços, durações, preços e horários) e rode o passo 5 de novo para publicar. O telefone do dono não fica no arquivo: vem do script.
