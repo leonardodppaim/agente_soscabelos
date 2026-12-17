@@ -54,3 +54,15 @@ Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/
 - [Atendimento humano](specs/006-atendimento-humano/spec.md) — MVP
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão 1.1
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro
+
+## Automações do Claude Code
+
+Ficam em `.claude/` e valem para quem usa o Claude Code neste repositório.
+
+| Automação | O que faz |
+|---|---|
+| Hook `proteger_arquivos.py` | Bloqueia edição de `.env` e `credentials*.json`; pede confirmação antes de mexer em `specs/` e na constituição |
+| Hook `formatar_python.sh` | Roda `ruff format` e `ruff check --fix` em cada `.py` editado |
+| Hook `preparar_sessao.sh` | Instala as dependências nas sessões na nuvem |
+| Agente `revisor-spec-privacidade` | Revisa mudanças contra as specs, a constituição e as regras de privacidade |
+| Skill `/simular-conversa` | Simula uma conversa com o agente usando adaptadores falsos, sem Meta, Google ou Gemini |
