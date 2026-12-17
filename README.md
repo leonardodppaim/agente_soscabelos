@@ -27,6 +27,7 @@ Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/
 | `src/agente_salao/armazenamento` | Firestore e memória |
 | `src/agente_salao/lembretes.py` | Rotina de lembretes |
 | `src/agente_salao/atendimento.py` | Comandos do dono e atendimento humano |
+| `src/agente_salao/simulador.py` | Simulador web com clientes fictícias (`/simulador`) |
 | `config/salao.yaml` | Serviços e horários do salão |
 | `scripts/implantar.sh` | Implantação no Cloud Run |
 
@@ -52,6 +53,7 @@ Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/
 - [Agente de conversa](specs/004-agente-de-conversa/spec.md) — MVP
 - [Lembretes](specs/005-lembretes/spec.md) — MVP
 - [Atendimento humano](specs/006-atendimento-humano/spec.md) — MVP
+- [Simulador web](specs/009-simulador-web/spec.md) — apoio ao MVP
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão 1.1
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro
 

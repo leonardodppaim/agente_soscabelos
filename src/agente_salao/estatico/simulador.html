@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Simulador do agente do salão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#150a0e);--ink:light-dark(#1d1216,#f5e9ee);--suave:light-dark(#6b5560,#c7aab6);
+--vinho:#7a1f3d;--vinho2:light-dark(#5c1630,#a3375c);--rosa:light-dark(#f7e4ea,#26121a);--rosa2:light-dark(#efd0da,#3a1a26);
+--acento:light-dark(#b87500,#f0b43c);--linha:light-dark(#ead3db,#3b2029);--bolha:light-dark(#ffffff,#1f0f15)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acento);outline-offset:2px}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header{background:var(--vinho);color:#fff}
+header h1{font-size:clamp(32px,4.6vw,50px)}
+header p{max-width:62ch;margin:.6em 0 0;color:#f6dbe4;font-size:17px}
+#relogio{display:inline-block;margin-top:14px;padding:6px 12px;border-radius:999px;background:#ffffff1f;color:#fff;font-size:15px}
+#carregando{max-width:560px;margin:40px auto;padding:0 16px}
+#carregando p{margin:0 0 10px}
+.barra{height:10px;border-radius:99px;background:var(--rosa2);overflow:hidden}
+.barra i{display:block;height:100%;width:4%;background:var(--vinho2);transition:width .3s}
+#app{display:grid;gap:18px;grid-template-columns:250px minmax(0,1fr) 390px;align-items:start;padding-top:24px}
+@media(max-width:1100px){#app{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#clientes{grid-column:1/-1}}
+@media(max-width:760px){#app{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:22px;margin-bottom:10px}
+#lista{display:grid;gap:8px}
+@media(max-width:1100px){#lista{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}#lista button{flex:0 0 220px;scroll-snap-align:start}}
+.cli{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:10px;border:1px solid var(--linha);border-radius:14px;background:var(--bg);color:var(--ink);min-height:44px}
+.cli[aria-pressed=true]{background:var(--rosa);border-color:var(--vinho2)}
+.cli b{display:block;font-weight:600}
+.cli small{display:block;color:var(--suave);font-size:13px;line-height:1.3}
+.cli .tag{display:inline-block;margin-top:4px}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--vinho2);color:#fff;font-weight:600}
+.qtd{min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:var(--acento);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center}
+:root[data-theme=dark] .qtd{color:#150a0e}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--rosa2);color:var(--ink);white-space:nowrap}
+.fone{border:1px solid var(--linha);border-radius:22px;overflow:hidden;background:var(--rosa);display:flex;flex-direction:column;height:min(640px,78vh)}
+.topo{display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--vinho);color:#fff}
+.topo b{display:block}.topo small{color:#f6dbe4;font-size:13px}
+.topo .av{background:#ffffff2e}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.b{max-width:85%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bolha);box-shadow:0 1px 0 var(--linha)}
+.b.eu{align-self:flex-end;background:var(--vinho2);color:#fff;border-bottom-right-radius:4px}
+.b.ag{align-self:flex-start;border-bottom-left-radius:4px}
+.b em{display:block;font-style:normal;font-size:13px;font-weight:600;color:var(--acento);margin-bottom:2px}
+.vazio{margin:auto;text-align:center;color:var(--suave);max-width:34ch;font-size:15px}
+.dicas{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0}
+.dicas button{flex:none;border:1px solid var(--linha);background:var(--bg);color:var(--ink);border-radius:99px;padding:8px 12px;font-size:14px;min-height:40px}
+form{display:flex;gap:8px;padding:10px}
+form input{flex:1;font-size:16px;padding:10px 14px;border-radius:99px;border:1px solid var(--linha);background:var(--bg);color:var(--ink);min-height:44px}
+form button,.acoes button{border:0;border-radius:99px;padding:10px 16px;background:var(--vinho2);color:#fff;font-weight:600;min-height:44px}
+.abas{display:flex;gap:6px;margin-bottom:10px}
+.abas button{flex:1;border:1px solid var(--linha);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px;min-height:44px;font-weight:600}
+.abas button[aria-selected=true]{background:var(--vinho);border-color:var(--vinho);color:#fff}
+#agenda{border:1px solid var(--linha);border-radius:18px;padding:6px 14px 14px;max-height:min(640px,78vh);overflow-y:auto}
+#agenda h3{font-size:17px;margin:14px 0 6px;font-family:Inter,system-ui,sans-serif;text-transform:none}
+.ev{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--linha)}
+.ev time{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev .t{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ev.manual{color:var(--suave)}
+.ev.novo{background:var(--rosa);border-radius:8px;padding-inline:6px}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acoes button{padding:10px 14px;font-size:15px}
+.acoes button.sec{background:var(--rosa2);color:var(--ink)}
+#aviso{min-height:1.5em;margin:8px 0 0;color:var(--suave);font-size:14px}
+#dono .fone{height:min(560px,72vh)}
+.notas{background:var(--rosa);margin-top:28px}
+.notas .in{display:grid;gap:18px 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.notas h3{font-size:19px;margin-bottom:6px}
+.notas p{margin:0;color:var(--suave)}
+.amostra{font-size:13px;color:var(--suave);margin:10px 0 0}
+#modo{display:none}
+@media(max-width:760px){
+ header{padding-block:18px}header h1{font-size:30px}header p{font-size:15px}
+ #app{padding-top:14px;gap:12px}
+ .fone{height:min(600px,68dvh)}#dono .fone{height:min(600px,68dvh)}#agenda{max-height:none}
+ .abas{display:none}
+ body[data-tela=conversa] #agenda,body[data-tela=conversa] #dono{display:none!important}
+ body[data-tela=agenda] #clientes,body[data-tela=agenda] #painelChat,
+ body[data-tela=dono] #clientes,body[data-tela=dono] #painelChat{display:none}
+ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ #modo{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--linha)}
+ #modo button{flex:1;min-height:48px;border:0;border-radius:12px;background:var(--rosa);color:var(--ink);font-weight:600}
+ #modo button[aria-selected=true]{background:var(--vinho);color:#fff}
+}
+.digitando{color:var(--suave);font-style:italic}
+button:disabled{opacity:.55;cursor:progress}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Simulador do agente do salão</h1>
+<p>Escolha uma das cinco clientes e converse como se estivesse no WhatsApp dela. Quem responde é o agente de verdade, e os horários entram na agenda de testes do Google. Nenhuma mensagem é enviada pelo WhatsApp.</p>
+<span id="relogio">Preparando o simulador…</span>
+</div></header>
+
+<div id="carregando"><p id="etapa">Abrindo uma sessão de teste…</p></div>
+
+<main id="app" class="in band" hidden>
+<aside id="clientes">
+<h2>Clientes</h2>
+<div id="lista"></div>
+<p class="amostra">Clientes e telefones são fictícios.</p>
+</aside>
+
+<section id="painelChat" aria-label="Conversa com a cliente">
+<div class="fone">
+<div class="topo"><span class="av" id="chatAv"></span><div><b id="chatNome"></b><small id="chatInfo"></small></div></div>
+<div class="msgs" id="msgs" aria-live="polite"></div>
+<div class="dicas" id="dicas"></div>
+<form id="form"><input id="texto" autocomplete="off" maxlength="500" placeholder="Escreva como a cliente…" aria-label="Mensagem da cliente"><button>Enviar</button></form>
+</div>
+</section>
+
+<aside>
+<div class="abas" role="tablist">
+<button id="abaAgenda" role="tab" aria-selected="true">Agenda do salão</button>
+<button id="abaDono" role="tab" aria-selected="false">Celular do dono <span id="qtdDono"></span></button>
+</div>
+<div id="agenda" role="tabpanel"></div>
+<div id="dono" role="tabpanel" hidden>
+<div class="fone">
+<div class="topo"><span class="av">D</span><div><b>Dono do salão</b><small>Comandos começam com #</small></div></div>
+<div class="msgs" id="msgsDono" aria-live="polite"></div>
+<div class="dicas" id="dicasDono"></div>
+<form id="formDono"><input id="textoDono" autocomplete="off" maxlength="500" placeholder="#agenda, #ajuda…" aria-label="Mensagem do dono"><button>Enviar</button></form>
+</div>
+</div>
+<div class="acoes">
+<button id="btnLembretes">Enviar lembretes</button>
+<button id="btnRecomecar" class="sec">Recomeçar</button>
+</div>
+<p id="aviso" role="status"></p>
+</aside>
+</main>
+<nav id="modo" role="tablist" aria-label="Telas do simulador">
+<button id="modoConversa" role="tab">Conversa</button>
+<button id="modoAgenda" role="tab">Agenda <span id="qtdAgenda"></span></button>
+<button id="modoDono" role="tab">Dono <span id="qtdDono2"></span></button>
+</nav>
+
+<section class="notas band"><div class="in">
+<div><h3>O que é real aqui</h3><p>O código do agente, a inteligência artificial que entende as mensagens e a agenda do Google: os horários marcados aparecem na agenda de testes do salão.</p></div>
+<div><h3>O que é de mentira</h3><p>As clientes e o dono são fictícios e as mensagens não saem daqui. Horários de outras pessoas aparecem só como “ocupado”.</p></div>
+<div><h3>Lembretes</h3><p>“Enviar lembretes” dispara agora o que a rotina mandaria um dia antes de cada horário. O texto do lembrete é um exemplo: o definitivo é o modelo aprovado pela Meta.</p></div>
+<div><h3>Recomeçar</h3><p>Apaga da agenda os horários desta sessão e volta ao início. Se o simulador ficar parado por muito tempo, ele também recomeça sozinho.</p></div>
+</div></section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const CHAVE = new URLSearchParams(location.search).get('chave') || '';
+const CENAS = [
+  {cena: 'Cliente nova. Quer marcar um corte.', dicas: () => ['oi', 'quero um corte amanhã à tarde', '1', 'sim', 'meus horários']},
+  {cena: 'Tem corte marcado. Toque em “Enviar lembretes” e confirme.', dicas: () => ['meus horários', 'sim', 'não', 'quero remarcar']},
+  {cena: 'Tem coloração marcada. Quer cancelar.', dicas: () => ['quero cancelar', 'sim', 'meus horários']},
+  {cena: 'Tem escova marcada. Quer mudar o dia.', dicas: () => ['quero remarcar', 'pode ser sábado às 9h?', 'sim', 'meus horários']},
+  {cena: 'Quer falar com uma pessoa do salão.', dicas: () => ['quero falar com uma pessoa', 'oi, alguém aí?']},
+];
+
+let s = null, chats = {}, naoLidas = {}, eventos = [], estados = {}, novos = new Set(), ocupado = false;
+let ativo = '', aba = 'agenda', tela = 'conversa', agendaVista = true;
+const celular = () => matchMedia('(max-width:760px)').matches;
+
+const iniciais = n => n.split(' ').map(p => p[0]).slice(0, 2).join('');
+const fone = t => `${t.slice(0, 3)} ${t.slice(3, 9)}-${t.slice(9)}`;
+const fuso = {timeZone: 'America/Sao_Paulo'};
+const dia = d => new Date(d).toLocaleDateString('pt-BR', {...fuso, weekday: 'long', day: 'numeric', month: 'long'});
+const hora = d => new Date(d).toLocaleTimeString('pt-BR', {...fuso, hour: '2-digit', minute: '2-digit'});
+const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+const aviso = t => { $('aviso').textContent = t; };
+
+// ---------------------------------------------------------------- servidor
+class Expirou extends Error {}
+async function api(caminho, corpo) {
+  const r = await fetch('/simulador/api/' + caminho, {
+    method: corpo === undefined ? 'GET' : 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Simulador-Chave': CHAVE},
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  if (r.status === 410) throw new Expirou();
+  if (!r.ok) throw new Error(r.status === 401 ? 'link sem a chave certa' : `erro ${r.status}`);
+  return r.json();
+}
+
+function guardar() {
+  try { sessionStorage.setItem('simulador', JSON.stringify({s, chats, naoLidas, ativo})); } catch {}
+}
+
+async function novaSessao() {
+  s = await api('sessao', {});
+  chats = {}; naoLidas = {}; novos = new Set();
+  ativo = s.clientes[0].tel;
+  guardar();
+}
+
+async function atualizarAgenda() {
+  const antes = new Set(eventos.map(e => e.tipo + e.inicio));
+  const r = await api('agenda?sessao=' + s.sessao);
+  eventos = r.eventos; estados = r.estados;
+  novos = new Set(eventos.filter(e => e.tipo === 'sessao' && !antes.has(e.tipo + e.inicio)).map(e => e.tipo + e.inicio));
+  if (novos.size && antes.size) agendaVista = false;
+}
+
+async function comSessao(acao) {
+  try {
+    await acao();
+  } catch (e) {
+    if (!(e instanceof Expirou)) throw e;
+    await novaSessao();
+    await atualizarAgenda();
+    aviso('O simulador ficou parado e recomeçou com uma sessão nova.');
+  }
+}
+
+// ---------------------------------------------------------------- ações
+function entregar(saidas) {
+  for (const o of saidas) {
+    (chats[o.para] ||= []).push({de: 'ag', ...o});
+    const visivel = o.para === s.dono ? aba === 'dono' && (!celular() || tela === 'dono') : o.para === ativo && (!celular() || tela === 'conversa');
+    if (!visivel) naoLidas[o.para] = (naoLidas[o.para] || 0) + 1;
+  }
+}
+
+async function ocupar(fn) {
+  if (ocupado) return;
+  ocupado = true; aviso(''); desenhar();
+  try { await comSessao(fn); }
+  catch (e) { aviso('Não consegui falar com o simulador: ' + e.message + '. Tente de novo.'); }
+  ocupado = false; guardar(); desenhar();
+}
+
+function falar(contato, texto) {
+  ocupar(async () => {
+    (chats[contato] ||= []).push({de: 'eu', texto});
+    desenhar();
+    const r = await api('mensagem', {sessao: s.sessao, contato, texto});
+    entregar(r.saidas);
+    if (r.erro) aviso(r.erro);
+    await atualizarAgenda();
+  });
+}
+
+// ---------------------------------------------------------------- desenho
+function bolha(m) {
+  if (m.tipo === 'modelo') {
+    const [nome, servico, quando, as] = m.params;
+    return el('div', {className: 'b ag'}, el('em', {textContent: 'Lembrete automático'}),
+      `Olá, ${nome}! Passando para lembrar do seu horário de ${servico} no ${s.salao}: ${quando}, às ${as}. Responda SIM para confirmar ou NÃO se precisar mudar.`);
+  }
+  return el('div', {className: 'b ' + m.de, textContent: m.texto});
+}
+
+function conversa(caixa, contato, vazio) {
+  const lista = chats[contato] || [];
+  const itens = lista.length ? lista.map(bolha) : [el('p', {className: 'vazio', textContent: vazio})];
+  const esperando = ocupado && lista.at(-1)?.de === 'eu';
+  if (esperando) itens.push(el('div', {className: 'b ag digitando', textContent: 'digitando…'}));
+  caixa.replaceChildren(...itens);
+  caixa.scrollTop = caixa.scrollHeight;
+}
+
+function dicas(caixa, itens, contato) {
+  caixa.replaceChildren(...itens.map(t => el('button', {type: 'button', textContent: t, disabled: ocupado,
+    onclick: () => falar(contato, t)})));
+}
+
+function desenhar() {
+  if (!s) return;
+  document.body.dataset.tela = tela;
+  if (!celular() || tela === 'conversa') naoLidas[ativo] = 0;
+  if (aba === 'dono' && (!celular() || tela === 'dono')) naoLidas[s.dono] = 0;
+  const i = s.clientes.findIndex(c => c.tel === ativo);
+  const c = s.clientes[i], cena = CENAS[i];
+  const nomeDe = n => s.clientes.find(x => x.nome.startsWith(n)).tel;
+
+  $('lista').replaceChildren(...s.clientes.map((x, k) => {
+    const n = naoLidas[x.tel];
+    const humano = estados[x.tel] === 'com_humano' ? el('span', {className: 'tag', textContent: 'conversa com o dono'}) : '';
+    const extra = n ? el('span', {className: 'qtd', textContent: n, ariaLabel: `${n} nova(s)`}) : '';
+    return el('button', {type: 'button', className: 'cli', ariaPressed: String(x.tel === ativo),
+      onclick: () => { ativo = x.tel; aviso(''); desenhar(); guardar(); if (celular()) $('painelChat').scrollIntoView({block: 'start'}); else $('texto').focus(); }},
+      el('span', {className: 'av', textContent: iniciais(x.nome)}),
+      el('span', {}, el('b', {textContent: x.nome}), el('small', {textContent: CENAS[k].cena}), humano), extra);
+  }));
+
+  $('chatAv').textContent = iniciais(c.nome);
+  $('chatNome').textContent = c.nome;
+  $('chatInfo').textContent = fone(c.tel) + (estados[c.tel] === 'com_humano' ? ' · conversa com o dono' : '');
+  conversa($('msgs'), ativo, `${cena.cena} Toque numa sugestão abaixo ou escreva do seu jeito.`);
+  dicas($('dicas'), cena.dicas(), ativo);
+
+  const fernanda = nomeDe('Fernanda'), maria = nomeDe('Maria');
+  conversa($('msgsDono'), s.dono, 'Aqui chegam os avisos do agente. O dono também pode mandar comandos, como #agenda.');
+  dicas($('dicasDono'), ['#agenda', '#ajuda', '#servicos', `#responder ${fernanda}: Oi Fernanda, aqui é do salão!`,
+    `#devolver ${fernanda}`, `#marcar ${maria} Maria Souza: escova sábado às 10h`, '#simultaneo escova 2'], s.dono);
+  $('qtdDono').textContent = $('qtdDono2').textContent = naoLidas[s.dono] ? `(${naoLidas[s.dono]})` : '';
+
+  if (!celular() || tela === 'agenda') agendaVista = true;
+  $('qtdAgenda').textContent = agendaVista ? '' : '•';
+  for (const [id, t] of [['modoConversa', 'conversa'], ['modoAgenda', 'agenda'], ['modoDono', 'dono']]) $(id).ariaSelected = String(tela === t);
+  $('abaAgenda').ariaSelected = String(aba === 'agenda');
+  $('abaDono').ariaSelected = String(aba === 'dono');
+  $('agenda').hidden = aba !== 'agenda';
+  $('dono').hidden = aba !== 'dono';
+  for (const b of document.querySelectorAll('form button, .acoes button')) b.disabled = ocupado;
+  $('relogio').textContent = `Agora: ${dia(new Date())}, ${hora(new Date())}`;
+  desenharAgenda();
+}
+
+function desenharAgenda() {
+  const partes = [el('p', {className: 'amostra', textContent: 'Agenda de testes do Google, próximas três semanas.'})];
+  let atual = '';
+  for (const e of eventos) {
+    const d = dia(e.inicio);
+    if (d !== atual) { atual = d; partes.push(el('h3', {textContent: d})); }
+    const meu = e.tipo === 'sessao';
+    const tags = [];
+    if (e.tipo === 'outro_teste') tags.push('outro teste');
+    if (e.lembrete) tags.push('lembrete enviado');
+    if (e.confirmado) tags.push('cliente confirmou');
+    partes.push(el('div', {className: 'ev' + (meu ? '' : ' manual') + (novos.has(e.tipo + e.inicio) ? ' novo' : '')},
+      el('time', {textContent: `${hora(e.inicio)}–${hora(e.fim)}`}),
+      el('div', {}, meu ? `${e.servico} · ${e.cliente}` : 'Ocupado',
+        el('div', {className: 't'}, ...tags.map(t => el('span', {className: 'tag', textContent: t}))))));
+  }
+  if (!eventos.length) partes.push(el('p', {className: 'vazio', textContent: 'Nenhum horário marcado.'}));
+  $('agenda').replaceChildren(...partes);
+}
+
+// ---------------------------------------------------------------- eventos
+for (const [form, campo, quem] of [['form', 'texto', () => ativo], ['formDono', 'textoDono', () => s.dono]]) {
+  $(form).addEventListener('submit', ev => {
+    ev.preventDefault();
+    const x = $(campo).value.trim();
+    if (!x || ocupado) return;
+    $(campo).value = '';
+    falar(quem(), x);
+  });
+}
+$('abaAgenda').onclick = () => { aba = 'agenda'; desenhar(); };
+$('abaDono').onclick = () => { aba = 'dono'; desenhar(); };
+const irPara = t => { tela = t; if (t !== 'conversa') aba = t; desenhar(); scrollTo(0, 0); };
+$('modoConversa').onclick = () => irPara('conversa');
+$('modoAgenda').onclick = () => irPara('agenda');
+$('modoDono').onclick = () => irPara('dono');
+$('btnLembretes').onclick = () => ocupar(async () => {
+  const r = await api('lembretes', {sessao: s.sessao});
+  entregar(r.saidas);
+  await atualizarAgenda();
+  aviso(r.total ? `${r.total} lembrete(s) enviado(s). Veja as clientes com número novo.` : 'Nenhum horário desta sessão nos próximos três dias está esperando lembrete.');
+});
+$('btnRecomecar').onclick = () => ocupar(async () => {
+  s = await api('recomecar', {sessao: s.sessao});
+  chats = {}; naoLidas = {}; eventos = []; ativo = s.clientes[0].tel;
+  await atualizarAgenda();
+  aviso('Simulador recomeçado: os horários desta sessão voltaram ao exemplo.');
+});
+
+async function comecar() {
+  if (!CHAVE) { $('etapa').textContent = 'Este link está sem a chave do simulador. Peça o link completo a quem enviou.'; return; }
+  try {
+    let salvo = null;
+    try { salvo = JSON.parse(sessionStorage.getItem('simulador')); } catch {}
+    if (salvo?.s) { ({s, chats, naoLidas} = salvo); ativo = s.clientes.some(c => c.tel === salvo.ativo) ? salvo.ativo : s.clientes[0].tel; }
+    else await novaSessao();
+    await comSessao(atualizarAgenda);
+    $('carregando').hidden = true;
+    $('app').hidden = false;
+    desenhar();
+  } catch (e) {
+    $('etapa').textContent = 'Não consegui abrir o simulador (' + e.message + '). Recarregue a página.';
+  }
+}
+comecar();
+}
+</script>
+</body>
+</html>

@@ -36,6 +36,9 @@ class Configuracoes(BaseSettings):
 
     tarefa_token: str = ""
 
+    # Simulador web (spec 009): vazio desliga; nunca liga com AMBIENTE=producao
+    simulador_chave: str = ""
+
 
 @lru_cache
 def obter_configuracoes() -> Configuracoes:
