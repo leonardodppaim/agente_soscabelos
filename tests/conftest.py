@@ -11,6 +11,7 @@ from agente_salao.calendario.fake import CalendarioFake
 from agente_salao.configuracao import ler_configuracao
 from agente_salao.dominio import MensagemRecebida
 from agente_salao.relogio import RelogioFixo
+from agente_salao.transcricao.fake import TranscritorFake
 from agente_salao.whatsapp.fake import CanalFake
 
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -31,8 +32,15 @@ class Ambiente:
         self.canal = CanalFake()
         self.repo = RepositorioMemoria()
         self.relogio = RelogioFixo(dt(12, 10))  # terça, 10h
+        self.transcritor = TranscritorFake()
         self.agente = Agente(
-            self.config, self.cal, self.canal, self.repo, InterpretadorRegras(), self.relogio
+            self.config,
+            self.cal,
+            self.canal,
+            self.repo,
+            InterpretadorRegras(),
+            self.relogio,
+            self.transcritor,
         )
         self._n = 0
 
@@ -43,6 +51,7 @@ class Ambiente:
         nome: str = "Maria Souza",
         tipo: str = "text",
         nova: bool = False,
+        midia_id: str = "",
     ) -> str:
         """nova=False simula cliente que já informou o nome antes (spec 010)."""
         if not nova and contato != DONO and nome and not self.repo.obter_nome_cliente(contato):
@@ -50,10 +59,28 @@ class Ambiente:
         self._n += 1
         self.agente.processar(
             MensagemRecebida(
-                id=f"m{self._n}", contato=contato, texto=texto, tipo=tipo, nome_perfil=nome
+                id=f"m{self._n}",
+                contato=contato,
+                texto=texto,
+                tipo=tipo,
+                nome_perfil=nome,
+                midia_id=midia_id,
             )
         )
         return self.canal.ultimo_para(contato)
+
+    def audio(
+        self, transcricao: str | None, confianca: float | None = 0.9, contato: str = CLIENTE
+    ) -> str:
+        """Simula um áudio da cliente com a transcrição dada (None = falha na transcrição)."""
+        from agente_salao.transcricao import Transcricao
+
+        conteudo = f"audio-{self._n}".encode()
+        self.canal.midias[f"midia{self._n}"] = conteudo
+        self.transcritor.respostas[conteudo] = (
+            None if transcricao is None else Transcricao(transcricao, confianca)
+        )
+        return self.enviar("", contato=contato, tipo="audio", midia_id=f"midia{self._n}")
 
     def conversa(self, contato: str = CLIENTE):
         return self.repo.obter_conversa(contato)

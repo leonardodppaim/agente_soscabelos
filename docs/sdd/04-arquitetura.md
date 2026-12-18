@@ -43,7 +43,8 @@ _A definir_
 
 - WhatsApp: API oficial da Meta (Cloud API); desenvolvimento e testes com o número de teste gratuito da Meta (até 5 destinatários verificados)
 - Google Calendar API: ler disponibilidade e criar, mudar e apagar eventos
-- Gemini API (Flash-Lite) para entender as mensagens
+- Gemini API (Flash-Lite) para entender as mensagens (só texto, já sem nome e telefone)
+- Google Cloud Speech-to-Text v2 para transcrever os áudios das clientes; o áudio não vai para o Gemini e não é guardado
 
 ### Pagamentos
 

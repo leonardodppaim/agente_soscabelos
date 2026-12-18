@@ -6,7 +6,7 @@ from html import escape
 
 from .dominio import ConfiguracaoSalao
 
-ATUALIZADA_EM = "17 de dezembro de 2026"
+ATUALIZADA_EM = "18 de dezembro de 2026"
 
 
 def pagina_privacidade(config: ConfiguracaoSalao) -> str:
@@ -41,7 +41,7 @@ para o WhatsApp do salão.</p>
 <ul>
 <li>Número de telefone e nome do seu perfil no WhatsApp;</li>
 <li>O nome que você informar ao assistente na primeira marcação, guardado para as próximas;</li>
-<li>As mensagens que você envia ao assistente;</li>
+<li>As mensagens que você envia ao assistente, incluindo áudios, fotos e outros arquivos;</li>
 <li>Seus agendamentos: serviço, data, horário e situação (marcado, remarcado, cancelado).</li>
 </ul>
 
@@ -59,9 +59,11 @@ LGPD): os dados são necessários para prestar o serviço que você agenda.</p>
 <li><strong>Meta (WhatsApp):</strong> transmite as mensagens entre você e o salão.</li>
 <li><strong>Google (Google Calendar e Google Cloud):</strong> guarda a agenda do salão e o
 histórico das conversas, em servidores que podem ficar fora do Brasil.</li>
+<li><strong>Google (Cloud Speech-to-Text):</strong> transforma seus áudios em texto. O áudio
+não é guardado pelo salão: é transcrito e descartado. Ele não é enviado ao Gemini.</li>
 <li><strong>Google (Gemini):</strong> ajuda o assistente a entender o texto das mensagens.
 Antes de enviar, o assistente retira seu nome e seu telefone, e a mensagem em que você
-informa seu nome não é enviada. O Google pode usar esse texto
+informa seu nome não é enviada. Fotos e vídeos não são enviados. O Google pode usar esse texto
 para melhorar os próprios produtos.</li>
 </ul>
 

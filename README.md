@@ -24,6 +24,7 @@ Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/
 | `src/agente_salao/agente` | Máquina de estados do agente e interpretação (Gemini ou regras) |
 | `src/agente_salao/calendario` | Google Calendar e agenda falsa para testes |
 | `src/agente_salao/whatsapp` | API oficial da Meta, webhook e canal falso |
+| `src/agente_salao/transcricao` | Transcrição de áudios (Google Speech-to-Text) e versão falsa |
 | `src/agente_salao/armazenamento` | Firestore e memória |
 | `src/agente_salao/lembretes.py` | Rotina de lembretes |
 | `src/agente_salao/atendimento.py` | Comandos do dono e atendimento humano |

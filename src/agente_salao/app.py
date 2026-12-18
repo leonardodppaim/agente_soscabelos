@@ -20,6 +20,7 @@ from .lembretes import enviar_lembretes
 from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
 from .simulador import registrar_simulador
+from .transcricao import criar_transcritor
 from .whatsapp import (
     assinatura_valida,
     criar_canal,
@@ -55,6 +56,8 @@ def montar_dependencias(cfg: Configuracoes) -> Dependencias:
         repo,
         interpretador,
         RelogioSistema(config.fuso),
+        criar_transcritor(cfg),
+        cfg.transcricao_confianca_minima,
     )
     return Dependencias(cfg, agente, repo)
 

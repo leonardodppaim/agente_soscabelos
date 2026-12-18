@@ -105,9 +105,99 @@ def test_consultar(amb):
     assert "Corte: quarta-feira, 13 de janeiro, às 10:00" in r
 
 
-def test_midia_pede_texto(amb):
-    r = amb.enviar("", tipo="audio")
-    assert "texto" in r
+def _avisos_ao_dono(amb):
+    return amb.canal.textos_para(DONO)
+
+
+def test_audio_transcrito_segue_como_texto(amb):
+    r = amb.audio("quero um corte amanhã às 10h")
+    assert "Posso marcar Corte" in r
+    assert "texto" not in r
+    amb.enviar("sim")
+    assert len(amb.cal.eventos) == 1
+    assert amb.conversa().estado != "com_humano"
+
+
+def test_audio_nao_vai_ao_modelo_e_texto_vai_sem_nome(amb):
+    """O interpretador só recebe a transcrição (texto), nunca o áudio."""
+    recebidos = []
+    original = amb.agente.interp.interpretar
+    amb.agente.interp.interpretar = lambda t, c: recebidos.append(t) or original(t, c)
+    amb.audio("oi, aqui é a Maria Souza, quero um corte amanhã às 10h")
+    assert recebidos and all(isinstance(t, str) for t in recebidos)
+    assert "Maria" not in recebidos[0]
+
+
+def test_audio_que_falha_passa_para_o_dono(amb):
+    r = amb.audio(None)
+    assert "responsável" in r and "texto" not in r and "escrev" not in r
+    assert amb.conversa().estado == "com_humano"
+    [aviso] = _avisos_ao_dono(amb)
+    assert "não consegui transcrever o áudio" in aviso
+
+
+def test_audio_com_transcricao_incerta_passa_para_o_dono_com_o_texto(amb):
+    r = amb.audio("quero um corchi amanhã", confianca=0.3)
+    assert "responsável" in r
+    assert amb.conversa().estado == "com_humano"
+    [aviso] = _avisos_ao_dono(amb)
+    assert "incerta" in aviso and "quero um corchi amanhã" in aviso
+
+
+def test_audio_vazio_passa_para_o_dono(amb):
+    amb.audio("   ")
+    assert amb.conversa().estado == "com_humano"
+    assert "não reconheci fala" in _avisos_ao_dono(amb)[0]
+
+
+def test_audio_sem_confianca_informada_e_aceito(amb):
+    r = amb.audio("quero um corte amanhã às 10h", confianca=None)
+    assert "Posso marcar Corte" in r
+
+
+def test_audio_que_nao_baixa_passa_para_o_dono(amb):
+    amb.enviar("", tipo="audio", midia_id="nao-existe")
+    assert amb.conversa().estado == "com_humano"
+    assert "baixar" in _avisos_ao_dono(amb)[0]
+
+
+def test_audio_nao_entendido_passa_para_o_dono_na_hora(amb):
+    r = amb.audio("blá blá blá")
+    assert "responsável" in r
+    assert amb.conversa().estado == "com_humano"
+    aviso = _avisos_ao_dono(amb)[0]
+    assert "não entendeu o áudio" in aviso and "blá blá blá" in aviso
+
+
+def test_foto_com_legenda_vira_texto(amb):
+    r = amb.enviar("quero um corte amanhã às 10h", tipo="image", midia_id="f1")
+    assert "Posso marcar Corte" in r
+
+
+def test_foto_sem_legenda_passa_para_o_dono(amb):
+    r = amb.enviar("", tipo="image", midia_id="f1")
+    assert r.startswith("Recebi sua foto!") and "texto" not in r
+    assert amb.conversa().estado == "com_humano"
+    aviso = _avisos_ao_dono(amb)[0]
+    assert "foto sem legenda" in aviso and "veja no WhatsApp do salão" in aviso
+
+
+def test_figurinha_e_reacao_sao_ignoradas(amb):
+    assert amb.enviar("", tipo="sticker", midia_id="s1") == ""
+    assert amb.enviar("", tipo="reaction") == ""
+    assert amb.conversa() is None
+    assert not _avisos_ao_dono(amb)
+
+
+def test_com_humano_dono_recebe_transcricao_e_legenda(amb):
+    amb.enviar("quero falar com uma pessoa")
+    amb.audio("pode ser às 15h?")
+    amb.enviar("olha esse corte", tipo="image", midia_id="f2")
+    amb.enviar("", tipo="video", midia_id="v1")
+    avisos = _avisos_ao_dono(amb)
+    assert avisos[-3].endswith("(áudio) pode ser às 15h?")
+    assert avisos[-2].endswith("(foto) olha esse corte")
+    assert avisos[-1].endswith("(vídeo) veja no WhatsApp do salão")
 
 
 def test_dono_marca_para_cliente(amb):

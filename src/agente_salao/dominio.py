@@ -109,6 +109,7 @@ class MensagemRecebida:
     texto: str
     tipo: str = "text"
     nome_perfil: str = ""
+    midia_id: str = ""  # áudio, foto, vídeo, documento, figurinha (spec 003)
 
 
 @dataclass

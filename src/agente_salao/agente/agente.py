@@ -1,4 +1,4 @@
-"""Máquina de estados do agente de conversa (specs 004, 005, 006, 010 e 011)."""
+"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006, 010 e 011)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from ..dominio import (
     Servico,
 )
 from ..relogio import Relogio
+from ..transcricao import Transcritor, TranscritorDesligado
 from ..whatsapp import CanalMensagens
 from .interpretador import LISTA_SERVICOS, Contexto, Interpretador
 from .textos import (
@@ -38,6 +39,17 @@ EXPIRA_HUMANO = timedelta(hours=12)
 MAX_OPCOES = 3
 DIAS_BUSCA = 14
 _trava_agenda = threading.Lock()
+
+# Tipos de mensagem do WhatsApp que não são texto (spec 003)
+NOMES_MIDIA = {
+    "audio": "áudio",
+    "image": "foto",
+    "video": "vídeo",
+    "document": "documento",
+    "location": "localização",
+    "contacts": "contato",
+}
+IGNORADOS = ("reaction", "sticker")  # reações e figurinhas não pedem resposta
 
 AJUDA_DONO = (
     "Comandos do dono:\n"
@@ -71,6 +83,7 @@ class Turno:
     pelo_dono: bool
     respostas: list[str]
     nome_salvo: bool = False
+    de_audio: bool = False
 
     def dizer(self, texto: str) -> None:
         self.respostas.append(texto)
@@ -85,6 +98,8 @@ class Agente:
         repositorio: Repositorio,
         interpretador: Interpretador,
         relogio: Relogio,
+        transcritor: Transcritor | None = None,
+        confianca_minima: float = 0.6,
     ) -> None:
         self.config = config
         self.cal = calendario
@@ -92,6 +107,8 @@ class Agente:
         self.repo = repositorio
         self.interp = interpretador
         self.relogio = relogio
+        self.transcritor = transcritor or TranscritorDesligado()
+        self.confianca_minima = confianca_minima
 
     # ------------------------------------------------------------------ entrada
     def processar(self, msg: MensagemRecebida) -> None:
@@ -102,13 +119,16 @@ class Agente:
             executar_comando_dono(self, msg.texto)
             return
 
+        if msg.tipo in IGNORADOS:
+            return
+        problema = self._preparar_texto(msg)
         conversa = self._carregar_conversa(msg.contato)
         agora = self.relogio.agora()
         if conversa.estado == "com_humano":
             self._salvar(conversa)
             if dono and msg.contato != dono:
                 nome = msg.nome_perfil or "cliente"
-                self.canal.enviar_texto(dono, f"[{nome} {msg.contato}] {msg.texto or '(mídia)'}")
+                self.canal.enviar_texto(dono, f"[{nome} {msg.contato}] {self._resumo(msg)}")
             return
 
         pelo_dono = bool(dono and msg.contato == dono and conversa.procuracao_telefone)
@@ -122,9 +142,10 @@ class Agente:
             pelo_dono=pelo_dono,
             respostas=[],
             nome_salvo=bool(nome_salvo),
+            de_audio=msg.tipo == "audio",
         )
-        if msg.tipo != "text" or not msg.texto:
-            turno.dizer("Por enquanto eu só entendo mensagens de texto. Pode escrever, por favor?")
+        if problema or not msg.texto:
+            self._nao_deu_para_entender(turno, problema or "mensagem sem texto")
         elif conversa.estado == "pedindo_nome" and not pelo_dono:
             self._receber_nome(turno)  # o nome não passa pelo modelo de IA (spec 010)
         else:
@@ -143,6 +164,61 @@ class Agente:
         for r in turno.respostas:
             self.canal.enviar_texto(msg.contato, r)
 
+    # ------------------------------------------------------------------ áudio e mídia
+    def _preparar_texto(self, msg: MensagemRecebida) -> str | None:
+        """Põe em msg.texto a transcrição do áudio. Devolve o motivo quando não dá para seguir.
+
+        Em foto, vídeo e documento, msg.texto já é a legenda (vem do webhook).
+        """
+        if msg.tipo == "text":
+            return None
+        if msg.tipo != "audio":
+            return None if msg.texto else f"{self._nome_midia(msg)} sem legenda"
+        try:
+            audio = self.canal.baixar_midia(msg.midia_id) if msg.midia_id else None
+        except Exception:  # noqa: BLE001 - sem o áudio, quem resolve é o dono
+            log.exception("Falha ao baixar o áudio %s", msg.id)
+            audio = None
+        if not audio:
+            return "não consegui baixar o áudio"
+        transcricao = self.transcritor.transcrever(audio)
+        if transcricao is None:
+            return "não consegui transcrever o áudio"
+        msg.texto = transcricao.texto.strip()
+        if not msg.texto:
+            return "não reconheci fala no áudio"
+        if transcricao.confianca is not None and transcricao.confianca < self.confianca_minima:
+            return "a transcrição do áudio ficou incerta"
+        return None
+
+    @staticmethod
+    def _nome_midia(msg: MensagemRecebida) -> str:
+        return NOMES_MIDIA.get(msg.tipo, "mensagem")
+
+    def _resumo(self, msg: MensagemRecebida) -> str:
+        """O que o dono lê no aviso: o texto, a transcrição ou a legenda e o tipo da mídia."""
+        if msg.tipo == "text":
+            return msg.texto
+        rotulo = f"({self._nome_midia(msg)})"
+        if msg.texto:
+            return f"{rotulo} {msg.texto}"
+        if msg.tipo == "audio":
+            return f"{rotulo} não consegui transcrever; ouça no WhatsApp do salão"
+        return f"{rotulo} veja no WhatsApp do salão"
+
+    def _nao_deu_para_entender(self, t: Turno, motivo: str) -> None:
+        """Áudio ou mídia que o agente não consegue tratar: nunca pede para escrever."""
+        nome_midia = self._nome_midia(t.msg)
+        if t.pelo_dono or t.msg.contato == self.config.telefone_dono:
+            t.dizer(f"Não consegui seguir: {motivo}.")
+            return
+        artigo = "sua" if nome_midia in ("foto", "localização", "mensagem") else "seu"
+        t.dizer(
+            f"Recebi {artigo} {nome_midia}! Vou chamar o responsável do salão para te "
+            "responder por aqui em breve."
+        )
+        self.passar_para_humano(t.conversa, motivo, t.cliente_nome, detalhe=self._resumo(t.msg))
+
     # ------------------------------------------------------------------ estado
     def _carregar_conversa(self, contato: str) -> Conversa:
         conversa = self.repo.obter_conversa(contato) or Conversa(contato=contato)
@@ -159,7 +235,9 @@ class Agente:
         conversa.atualizada_em = self.relogio.agora().isoformat()
         self.repo.salvar_conversa(conversa)
 
-    def passar_para_humano(self, conversa: Conversa, motivo: str, nome: str = "") -> None:
+    def passar_para_humano(
+        self, conversa: Conversa, motivo: str, nome: str = "", detalhe: str = ""
+    ) -> None:
         conversa.reiniciar()
         conversa.estado = "com_humano"
         conversa.motivo_humano = motivo
@@ -172,7 +250,9 @@ class Agente:
             self.canal.enviar_texto(
                 dono,
                 f"Conversa com {nome or 'cliente'} ({conversa.contato}) passou para você. "
-                f"Motivo: {motivo}.\nResponda com: #responder {conversa.contato}: <texto>\n"
+                f"Motivo: {motivo}.\n"
+                + (f"Mensagem: {detalhe}\n" if detalhe else "")
+                + f"Responda com: #responder {conversa.contato}: <texto>\n"
                 f"Para devolver ao agente: #devolver {conversa.contato}",
             )
 
@@ -245,6 +325,15 @@ class Agente:
             )
         elif i.intencao == "confirmar":
             t.dizer("Não tenho nada pendente para confirmar. Quer marcar um horário?")
+        elif t.de_audio and not t.pelo_dono:
+            # Áudio transcrito que o agente não entendeu: o dono assume na hora (spec 003)
+            t.dizer(
+                "Recebi seu áudio! Vou chamar o responsável do salão para te responder "
+                "por aqui em breve."
+            )
+            self.passar_para_humano(
+                c, "o agente não entendeu o áudio", t.cliente_nome, detalhe=self._resumo(t.msg)
+            )
         else:
             c.falhas += 1
             if c.falhas >= 2 and not t.pelo_dono:

@@ -15,6 +15,10 @@ if TYPE_CHECKING:
 class CanalMensagens(Protocol):
     def enviar_texto(self, contato: str, texto: str) -> None: ...
     def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None: ...
+    def baixar_midia(self, midia_id: str) -> bytes: ...
+
+
+TIPOS_COM_LEGENDA = ("image", "video", "document")
 
 
 def assinatura_valida(corpo: bytes, cabecalho: str | None, app_secret: str) -> bool:
@@ -51,6 +55,10 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
                 texto = m.get("text", {}).get("body", "") if tipo == "text" else ""
                 if tipo == "button":
                     texto, tipo = m.get("button", {}).get("text", ""), "text"
+                midia = m.get(tipo, {}) if tipo not in ("text", "button") else {}
+                midia = midia if isinstance(midia, dict) else {}
+                if tipo in TIPOS_COM_LEGENDA:
+                    texto = midia.get("caption", "") or ""
                 mensagens.append(
                     MensagemRecebida(
                         id=m.get("id", ""),
@@ -58,6 +66,7 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
                         texto=texto.strip(),
                         tipo=tipo,
                         nome_perfil=nomes.get(original, ""),
+                        midia_id=str(midia.get("id", "")),
                     )
                 )
     return mensagens

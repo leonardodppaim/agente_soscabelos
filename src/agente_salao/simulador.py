@@ -64,6 +64,9 @@ class CanalCaptura:
     def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None:
         self.fila.append({"para": contato, "tipo": "modelo", "params": parametros})
 
+    def baixar_midia(self, midia_id: str) -> bytes:
+        raise LookupError("o simulador só envia texto")
+
     def retirar(self) -> list[dict[str, Any]]:
         saidas, self.fila = self.fila, []
         return saidas

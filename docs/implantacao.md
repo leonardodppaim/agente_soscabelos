@@ -4,6 +4,8 @@ Tudo o que dava para fazer sem as suas contas já está no código. Estes passos
 
 Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usar o número de teste da Meta.
 
+Áudios das clientes são transcritos pelo Google Cloud Speech-to-Text, que tem uma cota gratuita mensal pequena (confira o limite atual na página de preços). Passando dela, cada minuto é cobrado: o alerta de orçamento do passo 1 avisa. Se a transcrição falhar, o áudio vai para o dono, nada trava.
+
 ## 1. Google Cloud (15 min)
 
 1. Entre em <https://console.cloud.google.com> com a conta Google que vai ser dona do projeto (pode ser a sua; o salão só precisa compartilhar a agenda).
