@@ -7,12 +7,18 @@ class CanalFake:
     def __init__(self) -> None:
         self.enviadas: list[tuple[str, str]] = []
         self.modelos: list[tuple[str, str, list[str]]] = []
+        self.midias: dict[str, bytes] = {}
 
     def enviar_texto(self, contato: str, texto: str) -> None:
         self.enviadas.append((contato, texto))
 
     def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None:
         self.modelos.append((contato, nome, parametros))
+
+    def baixar_midia(self, midia_id: str) -> bytes:
+        if midia_id not in self.midias:
+            raise KeyError(f"mídia {midia_id} não existe")
+        return self.midias[midia_id]
 
     def textos_para(self, contato: str) -> list[str]:
         return [t for c, t in self.enviadas if c == contato]

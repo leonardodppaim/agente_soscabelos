@@ -8,6 +8,8 @@
 - Testes com pytest; lint e formatação com ruff
 - Adaptadores externos atrás de interfaces (`Protocol`), com versão falsa para testes
 - `httpx` para a Graph API (`/v24.0/{phone_number_id}/messages`, versão configurável)
+- Mídia recebida: `GET /{versao}/{media_id}` devolve a URL temporária; o arquivo é baixado dessa URL com o mesmo token
+- Transcrição: Google Cloud Speech-to-Text v2, reconhecimento síncrono (`recognizers/_:recognize`), modelo `short`, `pt-BR`, decodificação automática (o áudio do WhatsApp é OGG/Opus). Autenticação pela conta de serviço do Cloud Run (`google-auth`), papel `roles/speech.client`
 
 ## Checagem da constituição
 
@@ -18,19 +20,25 @@
 
 ## Modelo de dados
 
-`MensagemRecebida`: id, contato (telefone ou id de usuário), nome do perfil, texto, tipo, data.
+`MensagemRecebida`: id, contato (telefone ou id de usuário), nome do perfil, texto, tipo, data, id da mídia.
+Em foto, vídeo e documento, o texto é a legenda. Em áudio, o texto fica vazio até a transcrição.
 Ids de mensagens já processadas guardados no Firestore (`mensagens_processadas`) para evitar duplicidade.
 
 ## Contratos
 
 - `GET /webhook/whatsapp`: verificação (`hub.mode`, `hub.verify_token`, `hub.challenge`)
 - `POST /webhook/whatsapp`: mensagens recebidas
-- Interface `CanalMensagens`: `enviar_texto(contato, texto)`, `enviar_modelo(contato, nome, parametros)`
+- Interface `CanalMensagens`: `enviar_texto(contato, texto)`, `enviar_modelo(contato, nome, parametros)`, `baixar_midia(media_id) -> bytes`
+- Interface `Transcritor`: `transcrever(audio) -> Transcricao | None` (texto e confiança; `None` quando falha). Implementações: Google, falsa (testes) e desligada (local: todo áudio passa para o dono)
+- No agente, antes de interpretar: áudio → baixa e transcreve → segue como texto; sem texto, transcrição ruim ou áudio não entendido → `passar_para_humano` com o motivo e a transcrição
 
 ## Estratégia de testes
 
 Unitários da assinatura e do parser do payload (com exemplos reais da documentação); teste do endpoint com `CanalFake`.
+Transcritor Google testado com `httpx.MockTransport`; fluxo do agente com `TranscritorFake`.
 
 ## Riscos
 
 - Token temporário do número de teste expira em 24 horas: usar token de usuário do sistema (permanente).
+- Camada gratuita do Speech-to-Text é limitada (minutos por mês): conferir o limite vigente e o alerta de orçamento. Se estourar ou falhar, o áudio passa para o dono.
+- O webhook espera a transcrição (alguns segundos); a Meta tolera, e mensagens repetidas já são descartadas.

@@ -13,6 +13,13 @@ class ErroEnvioWhatsApp(Exception):
     pass
 
 
+class ErroMidiaWhatsApp(Exception):
+    pass
+
+
+LIMITE_MIDIA = 10 * 1024 * 1024  # o reconhecimento síncrono aceita até 10 MB
+
+
 def normalizar_celular_br(numero: str) -> str:
     """O webhook da Meta entrega celulares brasileiros sem o nono dígito (55 + DDD + 8 dígitos).
 
@@ -35,6 +42,7 @@ class MetaCloudAPI:
         if not token or not phone_number_id:
             raise ValueError("WHATSAPP_TOKEN e WHATSAPP_PHONE_NUMBER_ID são obrigatórios")
         self.url = f"https://graph.facebook.com/{versao}/{phone_number_id}/messages"
+        self.url_base = f"https://graph.facebook.com/{versao}"
         self.idioma = idioma_modelo
         self.http = cliente or httpx.Client(
             timeout=15, headers={"Authorization": f"Bearer {token}"}
@@ -73,3 +81,18 @@ class MetaCloudAPI:
                 },
             }
         )
+
+    def baixar_midia(self, midia_id: str) -> bytes:
+        """Pede a URL temporária da mídia e baixa o arquivo (os dois pedidos levam o token)."""
+        info = self.http.get(f"{self.url_base}/{midia_id}")
+        if info.status_code >= 400:
+            raise ErroMidiaWhatsApp(f"metadados da mídia: {info.status_code}")
+        dados = info.json()
+        if int(dados.get("file_size") or 0) > LIMITE_MIDIA:
+            raise ErroMidiaWhatsApp("mídia grande demais")
+        arquivo = self.http.get(dados["url"], follow_redirects=True)
+        if arquivo.status_code >= 400:
+            raise ErroMidiaWhatsApp(f"download da mídia: {arquivo.status_code}")
+        if len(arquivo.content) > LIMITE_MIDIA:
+            raise ErroMidiaWhatsApp("mídia grande demais")
+        return arquivo.content

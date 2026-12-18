@@ -15,7 +15,7 @@ Clientes marcam, remarcam e cancelam pelo WhatsApp a qualquer hora, e tudo cai d
 - Arquitetura: Monólito modular
 - Backend: Python (FastAPI)
 - Persistência: Google Calendar (agenda, fonte da verdade) + Firestore (conversas, clientes, configuração, auditoria)
-- Integrações: WhatsApp (adaptador; provedor em decisão), Google Calendar API, Gemini API
+- Integrações: WhatsApp (adaptador; provedor em decisão), Google Calendar API, Gemini API, Google Cloud Speech-to-Text (áudios)
 - Hospedagem: Google Cloud Run + Cloud Scheduler + Secret Manager, tudo na camada gratuita
 - Detalhes e motivos: `docs/sdd/adr/0001-stack-inicial.md`
 - CI: GitHub Actions

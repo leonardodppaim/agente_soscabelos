@@ -57,6 +57,56 @@ def test_extrai_midia_sem_texto_e_ignora_status():
     assert m.tipo == "image" and m.texto == ""
 
 
+def test_extrai_legenda_e_id_da_midia():
+    p = payload(
+        [
+            {"from": "1", "id": "a", "type": "audio", "audio": {"id": "m1", "voice": True}},
+            {"from": "1", "id": "b", "type": "image", "image": {"id": "m2", "caption": " oi "}},
+            {"from": "1", "id": "c", "type": "sticker", "sticker": {"id": "m3"}},
+        ]
+    )
+    audio, foto, fig = extrair_mensagens(p)
+    assert (audio.tipo, audio.texto, audio.midia_id) == ("audio", "", "m1")
+    assert (foto.tipo, foto.texto, foto.midia_id) == ("image", "oi", "m2")
+    assert (fig.tipo, fig.texto, fig.midia_id) == ("sticker", "", "m3")
+
+
+def test_baixar_midia():
+    pedidos = []
+
+    def tratar(req: httpx.Request) -> httpx.Response:
+        pedidos.append(req)
+        if req.url.path.endswith("/m1"):
+            return httpx.Response(
+                200, json={"url": "https://lookaside.fbsbx.com/x", "file_size": 3}
+            )
+        return httpx.Response(200, content=b"ogg")
+
+    api = MetaCloudAPI(
+        "tok",
+        "123",
+        cliente=httpx.Client(
+            transport=httpx.MockTransport(tratar), headers={"Authorization": "Bearer tok"}
+        ),
+    )
+    assert api.baixar_midia("m1") == b"ogg"
+    assert str(pedidos[0].url) == "https://graph.facebook.com/v24.0/m1"
+    assert all(r.headers["Authorization"] == "Bearer tok" for r in pedidos)
+
+
+def test_baixar_midia_grande_demais_falha():
+    import pytest
+
+    from agente_salao.whatsapp.meta import ErroMidiaWhatsApp
+
+    def tratar(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"url": "https://x/y", "file_size": 50 * 1024 * 1024})
+
+    api = MetaCloudAPI("tok", "123", cliente=httpx.Client(transport=httpx.MockTransport(tratar)))
+    with pytest.raises(ErroMidiaWhatsApp):
+        api.baixar_midia("m1")
+
+
 def test_usuario_sem_telefone_usa_identificador():
     p = payload([{"from_user_id": "BR.abc", "id": "b", "type": "text", "text": {"body": "oi"}}])
     assert extrair_mensagens(p)[0].contato == "BR.abc"

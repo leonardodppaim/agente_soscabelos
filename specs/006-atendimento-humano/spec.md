@@ -20,6 +20,8 @@ Passar a conversa para o dono quando o agente não deve ou não consegue resolve
 - [ ] Dado um cliente que pede para falar com uma pessoa, quando o agente responde, então avisa que o dono vai responder e a conversa passa para humano
 - [ ] Dado uma conversa passada para humano, quando isso acontece, então o dono recebe no WhatsApp dele um aviso com o telefone do cliente e o motivo
 - [ ] Dado uma conversa com humano, quando o cliente manda nova mensagem, então o agente não responde
+- [ ] Dado uma conversa com humano, quando o cliente manda áudio ou mídia, então o dono recebe a transcrição do áudio ou a legenda, ou um aviso do tipo de mídia
+- [ ] Dado um áudio que o agente não conseguiu transcrever ou entender, ou uma mídia sem legenda, quando chega, então a conversa passa para o dono com esse motivo (ver spec 003)
 - [ ] Dado o dono que envia "#devolver <telefone>", quando o agente recebe, então a conversa volta para o agente
 - [ ] Dado uma conversa com humano sem mensagens há 12 horas, quando o cliente escreve de novo, então volta para o agente
 - [ ] Dado o dono que envia "#responder <telefone>: <texto>", quando o agente recebe, então o texto é enviado ao cliente em nome do salão

@@ -16,6 +16,7 @@ class Configuracoes(BaseSettings):
     canal: Literal["fake", "meta"] = "fake"
     interpretador: Literal["regras", "gemini"] = "regras"
     armazenamento: Literal["memoria", "firestore"] = "memoria"
+    transcritor: Literal["desligado", "fake", "google"] = "desligado"
 
     config_salao_arquivo: str = "config/salao.yaml"
     telefone_dono: str = ""
@@ -33,6 +34,10 @@ class Configuracoes(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_modelo: str = "gemini-3.5-flash-lite"
+
+    # Transcrição de áudios (spec 003): abaixo desta confiança, o áudio passa para o dono
+    transcricao_idioma: str = "pt-BR"
+    transcricao_confianca_minima: float = 0.6
 
     tarefa_token: str = ""
 
