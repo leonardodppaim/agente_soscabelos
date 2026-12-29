@@ -16,10 +16,12 @@ from .armazenamento import Repositorio, criar_repositorio
 from .calendario import criar_calendario
 from .configuracao import ler_configuracao
 from .configuracoes import Configuracoes, obter_configuracoes
+from .espera import Atendente
 from .lembretes import enviar_lembretes
 from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
 from .simulador import registrar_simulador
+from .tarefas import MAX_TENTATIVAS, criar_agendador
 from .transcricao import criar_transcritor
 from .whatsapp import (
     assinatura_valida,
@@ -37,6 +39,12 @@ class Dependencias:
     cfg: Configuracoes
     agente: Agente
     repo: Repositorio
+    atendente: Atendente | None = None
+
+    def __post_init__(self) -> None:
+        if self.atendente is None:
+            agendador = criar_agendador(self.cfg)
+            self.atendente = Atendente(self.agente, self.repo, self.cfg, agendador)
 
 
 def montar_dependencias(cfg: Configuracoes) -> Dependencias:
@@ -58,6 +66,7 @@ def montar_dependencias(cfg: Configuracoes) -> Dependencias:
         RelogioSistema(config.fuso),
         criar_transcritor(cfg),
         cfg.transcricao_confianca_minima,
+        cfg.whatsapp_modelo_aviso_dono,
     )
     return Dependencias(cfg, agente, repo)
 
@@ -113,19 +122,46 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
             if msg.id and not d.repo.marcar_processada(msg.id):
                 continue
             try:
-                d.agente.processar(msg)
+                d.atendente.receber(msg)
                 processadas += 1
             except Exception:  # noqa: BLE001 - a Meta reenvia se não receber 200
                 log.exception("Erro ao processar mensagem %s", msg.id)
         return {"processadas": processadas}
 
-    @app.post("/tarefas/lembretes")
-    def lembretes(x_tarefa_token: str | None = Header(default=None)) -> dict[str, int]:
+    def checar_tarefa(token: str | None) -> Dependencias:
         d = deps()
         esperado = d.cfg.tarefa_token
-        if not esperado or not x_tarefa_token or not hmac.compare_digest(x_tarefa_token, esperado):
+        if not esperado or not token or not hmac.compare_digest(token, esperado):
             raise HTTPException(status_code=401, detail="token inválido")
-        return {"enviados": enviar_lembretes(d.agente, d.cfg.whatsapp_modelo_lembrete)}
+        return d
+
+    @app.post("/tarefas/lembretes")
+    def lembretes(x_tarefa_token: str | None = Header(default=None)) -> dict[str, int]:
+        d = checar_tarefa(x_tarefa_token)
+        with d.atendente.trava:
+            return {"enviados": enviar_lembretes(d.agente, d.cfg.whatsapp_modelo_lembrete)}
+
+    @app.post("/tarefas/digitando/{id_lote}")
+    def digitando(
+        id_lote: str, x_tarefa_token: str | None = Header(default=None)
+    ) -> dict[str, bool]:
+        checar_tarefa(x_tarefa_token).atendente.digitando(id_lote)
+        return {"ok": True}
+
+    @app.post("/tarefas/responder/{id_lote}")
+    def responder(
+        id_lote: str,
+        x_tarefa_token: str | None = Header(default=None),
+        x_cloudtasks_taskretrycount: int = Header(default=0),
+    ) -> dict[str, bool]:
+        d = checar_tarefa(x_tarefa_token)
+        ultima = x_cloudtasks_taskretrycount >= MAX_TENTATIVAS - 1
+        try:
+            d.atendente.responder(id_lote, ultima=ultima)
+        except Exception as e:  # noqa: BLE001 - com erro, o Cloud Tasks tenta de novo
+            log.exception("Falha ao responder o lote %s", id_lote)
+            raise HTTPException(status_code=503, detail="tentar de novo") from e
+        return {"ok": True}
 
     registrar_simulador(app, deps)
     return app

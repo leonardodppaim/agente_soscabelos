@@ -1,6 +1,6 @@
 # Spec: Conversa humanizada
 
-- Status: Em revisão (aguardando aprovação do Léo)
+- Status: Aprovada pelo Léo em 2026-12-29
 - Prioridade: MVP, antes da produção
 - Depende de: Integração WhatsApp, Agente de conversa, Atendimento humano
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -20,7 +20,8 @@ Deixar a conversa mais natural e gentil: o agente espera um pouco, mostra que es
 
 ### Espera e "digitando"
 
-- [ ] Dado uma mensagem de cliente, quando ela chega, então o agente responde depois de uma espera sorteada entre 30 e 50 segundos
+- [ ] Dado a primeira mensagem de uma conversa, quando ela chega, então o agente responde depois de uma espera sorteada entre 30 e 50 segundos
+- [ ] Dado as mensagens seguintes da mesma conversa, quando chegam, então a espera é sorteada entre 8 e 15 segundos
 - [ ] Dado a espera, quando faltam até 20 segundos para a resposta, então a cliente vê "digitando..." até a resposta chegar
 - [ ] Dado várias mensagens da mesma cliente durante a espera, quando ela termina, então o agente trata todas juntas, na ordem, e não repete respostas
 - [ ] Dado um comando do dono (começa com "#"), quando chega, então a resposta é imediata
@@ -80,14 +81,11 @@ Conversa, Cliente (ver [domínio](../../docs/sdd/03-dominio.md))
 - Figurinhas, áudios e reações enviados pelo agente
 - Encaminhar fotos e áudios ao dono (precisa de spec própria)
 
-## Perguntas em aberto
-
-- [NEEDS CLARIFICATION] **A espera de 30 a 50 segundos vale para todas as mensagens ou só para a primeira?** Uma marcação tem cerca de 5 respostas; com a espera em todas, são mais de 3 minutos só de espera. Recomendação: 30 a 50 segundos na primeira mensagem da conversa e 8 a 15 segundos nas seguintes
-
 ## Decisões tomadas no detalhamento
 
-Valores propostos; todos configuráveis e sujeitos à aprovação desta spec.
+Valores configuráveis.
 
+- Decisão do Léo em 2026-12-29: a espera de 30 a 50 segundos vale só para a primeira mensagem da conversa; nas seguintes, 8 a 15 segundos. Depois de 2 horas sem mensagens, a conversa recomeça
 - A espera conta da primeira mensagem ainda não respondida. Assim, ela nunca passa de 50 segundos, mesmo se a cliente continuar escrevendo
 - O WhatsApp mostra "digitando..." por até 25 segundos e, junto, marca a mensagem como lida. Por isso ele aparece só no fim da espera
 - A espera usa um agendador de tarefas do Google Cloud, porque o serviço praticamente para de processar depois que responde ao WhatsApp. A camada gratuita é de 1 milhão de operações por mês
@@ -109,5 +107,5 @@ Valores propostos; todos configuráveis e sujeitos à aprovação desta spec.
 
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
-- [ ] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo Léo
+- [x] Nenhum [NEEDS CLARIFICATION] restante
+- [x] Aprovada pelo Léo

@@ -39,6 +39,11 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - Categoria: **Utilidade**; idioma: **Português (BR)**
    - Corpo: `Olá, {{1}}! Lembrete do seu horário de {{2}} em {{3}}, às {{4}}. Você confirma? Responda SIM para confirmar ou NÃO para remarcar ou cancelar.`
    - Exemplos: `Maria`, `Corte`, `quarta-feira, 13 de janeiro`, `10:00`
+6. Modelo de aviso ao dono, usado quando ele está há mais de 24 horas sem escrever para o número (sem ele, o aviso não chega nesse caso). Crie:
+   - Nome: `aviso_dono`
+   - Categoria: **Utilidade**; idioma: **Português (BR)**
+   - Corpo: `Uma cliente precisa de você no WhatsApp do salão. Cliente: {{1}}. Telefone: {{2}}. Motivo: {{3}}. Responda esta mensagem com #ajuda para ver os comandos.`
+   - Exemplos: `Maria`, `5511999999999`, `a cliente pediu para falar com uma pessoa`
 
 ## 5. Implantar (15 min, no navegador)
 

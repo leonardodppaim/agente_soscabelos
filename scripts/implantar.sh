@@ -14,7 +14,8 @@ gcloud config set project "$PROJETO" >/dev/null
 echo "==> Ativando APIs"
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
   artifactregistry.googleapis.com firestore.googleapis.com secretmanager.googleapis.com \
-  cloudscheduler.googleapis.com calendar-json.googleapis.com speech.googleapis.com
+  cloudscheduler.googleapis.com calendar-json.googleapis.com speech.googleapis.com \
+  cloudtasks.googleapis.com
 
 echo "==> Firestore"
 if ! gcloud firestore databases describe --database="(default)" >/dev/null 2>&1; then
@@ -25,10 +26,22 @@ echo "==> Conta de serviço"
 if ! gcloud iam service-accounts describe "$SA" >/dev/null 2>&1; then
   gcloud iam service-accounts create agente-salao --display-name="Agente do salão"
 fi
-for papel in roles/datastore.user roles/secretmanager.secretAccessor roles/speech.client; do
+for papel in roles/datastore.user roles/secretmanager.secretAccessor roles/speech.client \
+  roles/cloudtasks.enqueuer; do
   gcloud projects add-iam-policy-binding "$PROJETO" --member="serviceAccount:$SA" \
     --role="$papel" --condition=None >/dev/null
 done
+
+echo "==> Fila de respostas (espera de alguns segundos antes de responder)"
+# --max-attempts igual a MAX_TENTATIVAS em src/agente_salao/tarefas.py
+OPCOES_FILA=(--location "$REGIAO" --max-attempts=5 --min-backoff=5s --max-backoff=30s)
+if gcloud tasks queues describe respostas --location "$REGIAO" >/dev/null 2>&1; then
+  gcloud tasks queues update respostas "${OPCOES_FILA[@]}" >/dev/null
+else
+  gcloud tasks queues create respostas "${OPCOES_FILA[@]}" >/dev/null
+fi
+NUMERO_PROJETO="$(gcloud projects describe "$PROJETO" --format='value(projectNumber)')"
+URL_SERVICO="https://${SERVICO}-${NUMERO_PROJETO}.${REGIAO}.run.app"
 
 segredo_existe() { gcloud secrets describe "$1" >/dev/null 2>&1; }
 gravar_segredo() {  # nome valor
@@ -79,7 +92,7 @@ AMBIENTE="${AMBIENTE:-teste}"
 echo "==> Implantando no Cloud Run (leva alguns minutos)"
 gcloud run deploy "$SERVICO" --source . --region "$REGIAO" --service-account "$SA" \
   --allow-unauthenticated --max-instances 1 --memory 512Mi \
-  --set-env-vars "AMBIENTE=$AMBIENTE,CALENDARIO=google,CANAL=meta,INTERPRETADOR=gemini,TRANSCRITOR=google,ARMAZENAMENTO=firestore,FIRESTORE_PROJETO=$PROJETO,GOOGLE_CALENDAR_ID=$CAL_ID,WHATSAPP_PHONE_NUMBER_ID=$PHONE_ID,TELEFONE_DONO=$DONO,WHATSAPP_WABA_ID=$WABA_ID" \
+  --set-env-vars "AMBIENTE=$AMBIENTE,CALENDARIO=google,CANAL=meta,INTERPRETADOR=gemini,TRANSCRITOR=google,ARMAZENAMENTO=firestore,FIRESTORE_PROJETO=$PROJETO,GOOGLE_CALENDAR_ID=$CAL_ID,WHATSAPP_PHONE_NUMBER_ID=$PHONE_ID,TELEFONE_DONO=$DONO,WHATSAPP_WABA_ID=$WABA_ID,AGENDADOR=cloudtasks,TAREFAS_REGIAO=$REGIAO,URL_SERVICO=$URL_SERVICO" \
   --set-secrets "WHATSAPP_TOKEN=whatsapp-token:latest,WHATSAPP_APP_SECRET=whatsapp-app-secret:latest,WHATSAPP_VERIFY_TOKEN=whatsapp-verify-token:latest,GEMINI_API_KEY=gemini-api-key:latest,TAREFA_TOKEN=tarefa-token:latest,SIMULADOR_CHAVE=simulador-chave:latest"
 
 echo "==> Inscrevendo a conta do WhatsApp no app (sem isso a Meta não envia as mensagens)"

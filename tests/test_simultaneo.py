@@ -10,7 +10,7 @@ def _colora(amb, contato, nome):
 
 def test_padrao_e_um_por_vez(amb):
     assert all(s.max_simultaneos == 1 for s in amb.config.servicos)
-    assert "Pronto!" in _colora(amb, "5511911111111", "Ana")
+    assert "Prontinho!" in _colora(amb, "5511911111111", "Ana")
     r = amb.enviar("coloração quarta às 14h", contato="5511922222222", nome="Bia")
     assert "14:00 não está disponível" in r
 
@@ -19,8 +19,8 @@ def test_dono_libera_e_duas_clientes_no_mesmo_horario(amb):
     amb.enviar("#simultaneo coloração 2", contato=DONO)
     assert "até 2 clientes" in amb.canal.ultimo_para(DONO)
     assert amb.repo.obter_configuracao().servico("coloracao").max_simultaneos == 2
-    assert "Pronto!" in _colora(amb, "5511911111111", "Ana")
-    assert "Pronto!" in _colora(amb, "5511922222222", "Bia")
+    assert "Prontinho!" in _colora(amb, "5511911111111", "Ana")
+    assert "Prontinho!" in _colora(amb, "5511922222222", "Bia")
     r = amb.enviar("coloração quarta às 14h", contato="5511933333333", nome="Cris")
     assert "14:00 não está disponível" in r
     r = amb.enviar("corte quarta às 15h", contato="5511944444444", nome="Duda")

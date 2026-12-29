@@ -17,7 +17,7 @@ def test_marcar_do_pedido_a_confirmacao(amb):
     assert "Posso marcar Corte em quarta-feira, 13 de janeiro, às 13:15?" in r
     assert amb.cal.eventos == {}, "nada é criado antes da confirmação"
     r = amb.enviar("sim")
-    assert "Pronto! Corte marcado" in r
+    assert "Prontinho! ✅ Corte marcado" in r
     [ev] = amb.cal.eventos.values()
     assert (ev.inicio, ev.fim) == (dt(13, 13, 15), dt(13, 14))
     assert ev.telefone == CLIENTE and ev.nome_cliente == "Maria Souza" and ev.servico_id == "corte"
@@ -204,7 +204,7 @@ def test_dono_marca_para_cliente(amb):
     r = amb.enviar("#marcar 5511977776666 João Lima: corte quinta às 9h", contato=DONO, nome="Dono")
     assert "Posso marcar Corte para João Lima" in r
     r = amb.enviar("sim", contato=DONO, nome="Dono")
-    assert "Pronto!" in r
+    assert "Prontinho!" in r
     [ev] = amb.cal.eventos.values()
     assert ev.telefone == "5511977776666" and ev.nome_cliente == "João Lima"
     assert "João Lima" in amb.canal.ultimo_para("5511977776666")

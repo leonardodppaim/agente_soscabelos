@@ -82,6 +82,23 @@ class MetaCloudAPI:
             }
         )
 
+    def enviar_aviso(self, contato: str, nome: str, parametros: list[str], texto: str) -> None:
+        try:
+            self.enviar_modelo(contato, nome, parametros)
+        except ErroEnvioWhatsApp:
+            log.error("Modelo %s recusado; tentando o aviso como texto", nome)
+            self.enviar_texto(contato, texto)
+
+    def mostrar_digitando(self, id_mensagem: str) -> None:
+        """Marca como lida e mostra "digitando..." até a resposta ou por 25 segundos."""
+        self._enviar(
+            {
+                "status": "read",
+                "message_id": id_mensagem,
+                "typing_indicator": {"type": "text"},
+            }
+        )
+
     def baixar_midia(self, midia_id: str) -> bytes:
         """Pede a URL temporária da mídia e baixa o arquivo (os dois pedidos levam o token)."""
         info = self.http.get(f"{self.url_base}/{midia_id}")

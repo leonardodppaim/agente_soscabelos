@@ -36,7 +36,7 @@ O ambiente atual continua existindo, como **ambiente de testes** para novas vers
 
 Encontradas na revisão do código. As três primeiras são importantes para a produção.
 
-1. **Avisos ao dono podem não chegar.** Fora da janela de 24 horas desde a última mensagem do dono, a Meta recusa texto livre (erro 131047, o mesmo dos testes). A cliente pediria uma pessoa e o dono não saberia. Correção proposta na [spec 012](../specs/012-conversa-humanizada/spec.md). Até lá, o dono precisa mandar `#agenda` todo dia.
+1. **Aviso ao dono depende de um modelo aprovado.** Fora da janela de 24 horas desde a última mensagem do dono, a Meta recusa texto livre (erro 131047). O agente usa então o modelo `aviso_dono` ([spec 012](../specs/012-conversa-humanizada/spec.md)), que precisa estar criado e aprovado (passo 4). Até lá, o dono precisa mandar `#agenda` todo dia.
 2. **O dono não consegue ver fotos nem ouvir áudios.** Com o número só na API, não há aplicativo do WhatsApp do salão, mas os avisos dizem "veja no WhatsApp do salão". Falta uma spec para encaminhar a mídia, ou usar a coexistência (passo 3).
 3. **A exclusão após 12 meses não é automática.** A política de privacidade promete apagar os dados, mas nenhuma rotina faz isso. Falta uma spec; até lá, apagar manualmente.
 4. **Sem alerta de falha.** Erros de envio só aparecem nos registros do Google Cloud.
@@ -76,7 +76,7 @@ Sugestão: comece pela **A** por algumas semanas e depois decida entre B e C. O 
 6. Cadastre a **forma de pagamento** na conta do WhatsApp.
 7. Crie o **usuário do sistema** no portfólio do salão, atribua o app e a conta do WhatsApp com controle total e gere o **token permanente** (validade "Nunca", permissões `whatsapp_business_messaging` e `whatsapp_business_management`).
 8. Copie a **Chave secreta do app** (App Secret), o **Phone number ID** e o **WABA ID** do número do salão.
-9. Crie o modelo `lembrete_agendamento` e espere a aprovação. O texto está em [implantacao.md](implantacao.md), passo 4.
+9. Crie os modelos `lembrete_agendamento` e `aviso_dono` e espere a aprovação. Os textos estão em [implantacao.md](implantacao.md), passo 4.
 
 Os tokens vão direto para o script, nunca para conversas, e-mail ou repositório.
 

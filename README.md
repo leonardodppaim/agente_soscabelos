@@ -28,6 +28,7 @@ Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/gui
 | `src/agente_salao/whatsapp` | API oficial da Meta, webhook e canal falso |
 | `src/agente_salao/transcricao` | Transcrição de áudios (Google Speech-to-Text) e versão falsa |
 | `src/agente_salao/armazenamento` | Firestore e memória |
+| `src/agente_salao/espera.py` | Espera, "digitando..." e novas tentativas de envio (Cloud Tasks em `tarefas.py`) |
 | `src/agente_salao/lembretes.py` | Rotina de lembretes |
 | `src/agente_salao/atendimento.py` | Comandos do dono e atendimento humano |
 | `src/agente_salao/simulador.py` | Simulador web com clientes fictícias (`/simulador`) |
@@ -58,7 +59,7 @@ Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/gui
 - [Atendimento humano](specs/006-atendimento-humano/spec.md) — MVP
 - [Nome da cliente](specs/010-nome-da-cliente/spec.md) — MVP
 - [Dúvidas sobre serviços](specs/011-duvidas-sobre-servicos/spec.md) — MVP
-- [Conversa humanizada](specs/012-conversa-humanizada/spec.md) — em revisão
+- [Conversa humanizada](specs/012-conversa-humanizada/spec.md) — MVP
 - [Simulador web](specs/009-simulador-web/spec.md) — apoio ao MVP
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão 1.1
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro

@@ -46,4 +46,5 @@ Importar agenda atual do salão (Google Calendar ou papel?) e lista de clientes,
 | Configuração do salão | Firestore | Inclui as perguntas frequentes (spec 011) |
 | Cliente | Firestore (`clientes`, um documento por telefone) | Nome informado pela própria cliente na primeira marcação (spec 010); exclusão a pedido do titular |
 | Conversa | Firestore | Estado da conversa, "atendida por humano", últimas mensagens |
+| Mensagens em espera | Firestore (`lotes`) | Apagadas assim que a resposta é enviada (spec 012) |
 | Log de auditoria | Firestore | Quem criou, mudou ou cancelou cada agendamento |
