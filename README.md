@@ -17,6 +17,8 @@ uvicorn agente_salao.app:app --reload
 
 Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/implantacao.md).
 
+Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/guia-cliente.md).
+
 ## Estrutura
 
 | Pasta | O que tem |
@@ -56,6 +58,7 @@ Implantação no Google Cloud e contas necessárias: [docs/implantacao.md](docs/
 - [Atendimento humano](specs/006-atendimento-humano/spec.md) — MVP
 - [Nome da cliente](specs/010-nome-da-cliente/spec.md) — MVP
 - [Dúvidas sobre serviços](specs/011-duvidas-sobre-servicos/spec.md) — MVP
+- [Conversa humanizada](specs/012-conversa-humanizada/spec.md) — em revisão
 - [Simulador web](specs/009-simulador-web/spec.md) — apoio ao MVP
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão 1.1
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro
