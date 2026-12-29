@@ -14,20 +14,24 @@
 
 ### Depois do MVP
 
+- Fotos e áudios encaminhados ao dono; exclusão automática de dados
 - Painel web para o salão
+- Lembrete de retoque
+- Pacotes, sessões e parcelas, com lembrete de vencimento
+- Encomenda de produtos, com lista de compras e aviso de chegada
 - Lista de espera
 - Relatórios de ocupação e faltas
 - Mais de um local de atendimento
 
 ### Fora de escopo
 
-- Pagamento online
+- Pagamento online e confirmação automática de pagamento
 - App nativo
-- Gestão financeira e estoque
+- Nota fiscal, caixa e controle de estoque
 
 ### Prazo do MVP
 
-2 meses
+2 meses. Em 2026-12-29 o cliente preferiu esperar os módulos da versão completa para fazer um teste único; o prazo deixou de ser restrição
 
 ### Orçamento e custo mensal aceitável
 
@@ -93,7 +97,7 @@ Responder ao cliente em até 60 segundos
 
 - Dados: nome, telefone e histórico de agendamentos
 - Base legal: execução de contrato (prestação do serviço)
-- Retenção: a definir com o cliente; exclusão a pedido do titular
+- Retenção: até 12 meses depois do último atendimento, como na política de privacidade publicada; exclusão a pedido do titular (spec 014)
 
 ### Acessibilidade
 

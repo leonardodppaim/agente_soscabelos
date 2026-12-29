@@ -37,8 +37,8 @@ O ambiente atual continua existindo, como **ambiente de testes** para novas vers
 Encontradas na revisão do código. As três primeiras são importantes para a produção.
 
 1. **Aviso ao dono depende de um modelo aprovado.** Fora da janela de 24 horas desde a última mensagem do dono, a Meta recusa texto livre (erro 131047). O agente usa então o modelo `aviso_dono` ([spec 012](../specs/012-conversa-humanizada/spec.md)), que precisa estar criado e aprovado (passo 4). Até lá, o dono precisa mandar `#agenda` todo dia.
-2. **O dono não consegue ver fotos nem ouvir áudios.** Com o número só na API, não há aplicativo do WhatsApp do salão, mas os avisos dizem "veja no WhatsApp do salão". Falta uma spec para encaminhar a mídia, ou usar a coexistência (passo 3).
-3. **A exclusão após 12 meses não é automática.** A política de privacidade promete apagar os dados, mas nenhuma rotina faz isso. Falta uma spec; até lá, apagar manualmente.
+2. **O dono não consegue ver fotos nem ouvir áudios.** Com o número só na API, não há aplicativo do WhatsApp do salão, mas os avisos dizem "veja no WhatsApp do salão". Correção proposta na [spec 013](../specs/013-midia-para-o-dono/spec.md); a alternativa é a coexistência (passo 3).
+3. **A exclusão após 12 meses não é automática.** A política de privacidade promete apagar os dados, mas nenhuma rotina faz isso. Correção proposta na [spec 014](../specs/014-exclusao-de-dados/spec.md); até lá, apagar manualmente.
 4. **Sem alerta de falha.** Erros de envio só aparecem nos registros do Google Cloud.
 
 ## Passo 1 — Google Cloud (cliente e Léo juntos, na conta Google do salão)

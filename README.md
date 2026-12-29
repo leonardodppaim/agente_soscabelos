@@ -61,7 +61,9 @@ Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/gui
 - [Dúvidas sobre serviços](specs/011-duvidas-sobre-servicos/spec.md) — MVP
 - [Conversa humanizada](specs/012-conversa-humanizada/spec.md) — MVP
 - [Simulador web](specs/009-simulador-web/spec.md) — apoio ao MVP
-- [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão 1.1
+- [Fotos e áudios para o dono](specs/013-midia-para-o-dono/spec.md) — em revisão
+- [Exclusão de dados](specs/014-exclusao-de-dados/spec.md) — em revisão
+- [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão completa
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro
 
 ## Automações do Claude Code
