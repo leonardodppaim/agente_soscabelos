@@ -123,6 +123,7 @@ class Interpretacao:
     confianca: float = 1.0
     pergunta: str | None = None  # id da pergunta frequente ou "lista_servicos"
     fora_da_lista: bool = False  # dúvida sobre procedimento não cadastrado
+    motivo: str | None = None  # por que precisa de uma pessoa (spec 012)
 
 
 @dataclass
@@ -139,6 +140,8 @@ class Conversa:
     procuracao_telefone: str | None = None
     procuracao_nome: str | None = None
     nome_dispensado: bool = False
+    fora_assunto: int = 0  # assuntos fora do salão nesta conversa (spec 012)
+    despediu: bool = False  # já retribuiu agradecimento ou despedida: não prolongar
     atualizada_em: str | None = None
 
     def reiniciar(self) -> None:
@@ -151,5 +154,26 @@ class Conversa:
 
     @classmethod
     def de_dict(cls, d: dict[str, Any]) -> Conversa:
+        campos = cls.__dataclass_fields__
+        return cls(**{k: v for k, v in d.items() if k in campos})
+
+
+@dataclass
+class Lote:
+    """Mensagens de um contato que esperam uma resposta só (spec 012)."""
+
+    id: str
+    contato: str
+    responder_em: str  # ISO
+    mensagens: list[dict[str, Any]] = field(default_factory=list)
+    estado: str = "aguardando"  # aguardando | processando | enviando
+    saidas: list[dict[str, Any]] = field(default_factory=list)  # respostas ainda não enviadas
+    conversa_antes: dict[str, Any] | None = None  # para refazer se o serviço cair no meio
+
+    def para_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def de_dict(cls, d: dict[str, Any]) -> Lote:
         campos = cls.__dataclass_fields__
         return cls(**{k: v for k, v in d.items() if k in campos})

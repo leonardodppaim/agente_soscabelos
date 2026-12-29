@@ -47,6 +47,7 @@ Cliente aprova escopo e cada entrega; Léo aprova decisões técnicas
 - [Atendimento humano](../../specs/006-atendimento-humano/spec.md) (depende de: Integração WhatsApp)
 - [Nome da cliente](../../specs/010-nome-da-cliente/spec.md) (depende de: Agente de conversa)
 - [Dúvidas sobre serviços](../../specs/011-duvidas-sobre-servicos/spec.md) (depende de: Configuração do salão, Agente de conversa)
+- [Conversa humanizada](../../specs/012-conversa-humanizada/spec.md) (depende de: Agente de conversa, Atendimento humano)
 
 ### Versão 1.1
 

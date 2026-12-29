@@ -64,6 +64,12 @@ class CanalCaptura:
     def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None:
         self.fila.append({"para": contato, "tipo": "modelo", "params": parametros})
 
+    def enviar_aviso(self, contato: str, nome: str, parametros: list[str], texto: str) -> None:
+        self.enviar_texto(contato, texto)
+
+    def mostrar_digitando(self, id_mensagem: str) -> None:
+        pass  # o simulador responde na hora (spec 012)
+
     def baixar_midia(self, midia_id: str) -> bytes:
         raise LookupError("o simulador só envia texto")
 

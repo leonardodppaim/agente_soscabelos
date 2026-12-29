@@ -31,7 +31,7 @@ def test_nome_informado_vai_para_o_evento(amb):
     assert amb.repo.obter_nome_cliente(NOVA) == "Juliana Alves"
     assert amb.cal.eventos == {}
     r = amb.enviar("sim", contato=NOVA, nome="Ju 💕", nova=True)
-    assert "Pronto!" in r
+    assert "Prontinho!" in r
     [ev] = amb.cal.eventos.values()
     assert ev.nome_cliente == "Juliana Alves" and ev.inicio == dt(13, 10)
 

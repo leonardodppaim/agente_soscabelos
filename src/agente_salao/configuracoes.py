@@ -30,6 +30,7 @@ class Configuracoes(BaseSettings):
     whatsapp_verify_token: str = ""
     whatsapp_api_versao: str = "v24.0"
     whatsapp_modelo_lembrete: str = "lembrete_agendamento"
+    whatsapp_modelo_aviso_dono: str = "aviso_dono"  # aviso ao dono fora das 24 horas
     whatsapp_idioma_modelo: str = "pt_BR"
 
     gemini_api_key: str = ""
@@ -40,6 +41,17 @@ class Configuracoes(BaseSettings):
     transcricao_confianca_minima: float = 0.6
 
     tarefa_token: str = ""
+
+    # Espera antes de responder (spec 012), em segundos. "desligado" responde na hora.
+    agendador: Literal["desligado", "cloudtasks"] = "desligado"
+    espera_primeira_min: int = 30
+    espera_primeira_max: int = 50
+    espera_seguinte_min: int = 8
+    espera_seguinte_max: int = 15
+    digitando_segundos: int = 20  # o WhatsApp mostra "digitando..." por até 25 segundos
+    tarefas_regiao: str = "us-central1"
+    tarefas_fila: str = "respostas"
+    url_servico: str = ""
 
     # Simulador web (spec 009): vazio desliga; nunca liga com AMBIENTE=producao
     simulador_chave: str = ""

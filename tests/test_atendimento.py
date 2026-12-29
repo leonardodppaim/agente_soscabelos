@@ -26,7 +26,7 @@ def test_dono_responde_e_devolve(amb):
     amb.enviar(f"#devolver {CLIENTE}", contato=DONO)
     assert amb.conversa().estado == "livre"
     r = amb.enviar("oi")
-    assert "Olá!" in r
+    assert "Olá, Maria!" in r
 
 
 def test_dono_assume(amb):
@@ -38,7 +38,7 @@ def test_volta_ao_agente_depois_de_12_horas(amb):
     amb.enviar("falar com atendente")
     amb.relogio.momento = dt(13, 0)
     r = amb.enviar("oi")
-    assert "Olá!" in r
+    assert "Olá, Maria!" in r
 
 
 def test_ajuda_e_agenda(amb):

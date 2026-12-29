@@ -53,3 +53,11 @@ def test_resposta_nao_oferece_remarcar_ou_cancelar(amb):
     assert "Quer mesmo cancelar" in r
     amb.enviar("sim")
     assert ev.id_evento not in amb.cal.eventos
+
+
+def test_resposta_ao_lembrete_vale_depois_de_2_horas(amb):
+    amb.enviar("corte amanhã às 10h")
+    amb.enviar("sim")
+    assert enviar_lembretes(amb.agente, "lembrete_agendamento") == 1
+    amb.relogio.momento = dt(12, 18)
+    assert "Obrigado por confirmar" in amb.enviar("sim")

@@ -105,7 +105,7 @@ def test_marcacao_vai_para_a_agenda_sem_whatsapp(amb):
     assert "como você se chama" in falar(c, s, maria, "1")[-1]["texto"]  # cliente nova
     falar(c, s, maria, "Maria Souza")
     saidas = falar(c, s, maria, "sim")
-    assert "Pronto!" in saidas[-1]["texto"] and saidas[-1]["para"] == maria
+    assert "Prontinho!" in saidas[-1]["texto"] and saidas[-1]["para"] == maria
     assert [e.nome_cliente for e in eventos_de(amb, {maria})] == ["Maria Souza"]
     assert amb.canal.enviadas == [] and amb.canal.modelos == []
 
