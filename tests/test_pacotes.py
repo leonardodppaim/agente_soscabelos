@@ -58,6 +58,24 @@ def test_preco_novo_nao_muda_venda_antiga(p):
     assert (v["total"], v["sessoes"], v["pacote"]) == (200, 2, "Cronograma")
 
 
+def test_apagar_so_a_venda_registrada_por_engano(p, amb):
+    v = vender(p, (200, 15))
+    p.vendas.pagar(v["id"], 0, "pix")
+    with pytest.raises(ErroPainel, match="Desfaça"):
+        p.vendas.apagar(v["id"])
+    p.vendas.pagar(v["id"], 0, None)
+    evento = atender(amb)
+    p.vendas.descontar(evento)
+    with pytest.raises(ErroPainel, match="Desfaça"):
+        p.vendas.apagar(v["id"])
+    p.vendas.desfazer_desconto(evento)
+    p.vendas.apagar(v["id"])
+    assert p.vendas.listar() == []
+    assert amb.repo.auditoria[-1]["acao"] == "painel_apagou_venda"
+    amb.relogio.momento = dt(13, 10)
+    assert rodar(amb) == 0
+
+
 # ------------------------------------------------------------------ sessões
 def test_descontar_desfazer_e_esgotar(p, amb):
     vender(p, (200, 15))

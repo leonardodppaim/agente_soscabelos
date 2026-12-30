@@ -1,6 +1,6 @@
 # Spec: Pacotes, sessões e parcelas
 
-- Status: Aprovada pelo Léo em 2026-12-30
+- Status: Aprovada pelo Léo em 2026-12-30 ("Apagar venda" incluído com aprovação no mesmo dia)
 - Prioridade: Versão completa, etapa 4
 - Depende de: Painel do salão, Atendimento humano, Exclusão de dados
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -22,6 +22,8 @@ O dono controla os pacotes vendidos, as sessões usadas e as parcelas no Pix, e 
 - [ ] Dado o painel, quando o dono cadastra um pacote, então informa nome, serviço, número de sessões e preço
 - [ ] Dado uma venda, quando o dono a registra para uma cliente, então define o número de parcelas, os valores e os vencimentos, com uma sugestão mensal pronta
 - [ ] Dado uma venda, quando a soma das parcelas é diferente do total, então o painel avisa e não salva
+- [ ] Dado uma venda registrada por engano, sem sessão usada nem parcela paga, quando o dono toca em "Apagar venda" e confirma, então ela sai do painel e nenhum lembrete é enviado
+- [ ] Dado uma venda com sessão usada ou parcela paga, quando o dono abre a venda, então não pode apagá-la
 - [ ] Dado um pacote que muda de preço, quando há vendas antigas, então elas não mudam
 
 ### Sessões

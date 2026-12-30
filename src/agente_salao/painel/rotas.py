@@ -244,6 +244,11 @@ def registrar(app: FastAPI, deps: Callable[[], Dependencias]) -> None:
     def vender(dados: DadosVenda) -> dict[str, Any]:
         return mudar(lambda p: p.vendas.vender(dados))
 
+    @api.delete("/vendas/{id_venda}")
+    def apagar_venda(id_venda: str) -> dict[str, bool]:
+        mudar(lambda p: p.vendas.apagar(id_venda))
+        return {"ok": True}
+
     @api.put("/vendas/{id_venda}/parcelas/{numero}")
     def pagar(id_venda: str, numero: int, pedido: PedidoPagamento) -> dict[str, Any]:
         return mudar(lambda p: p.vendas.pagar(id_venda, numero, pedido.forma))

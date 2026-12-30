@@ -129,6 +129,18 @@ class Vendas:
         self._guardar(venda, "vendeu_pacote")
         return self.ver(venda, cliente["nome"])
 
+    def apagar(self, id_venda: str) -> None:
+        """Só para venda registrada por engano: sem sessão usada nem parcela paga."""
+        venda = self.repo.obter_registro(pacotes.COLECAO, id_venda)
+        if not venda:
+            raise ErroPainel("Venda não encontrada.", 404)
+        if venda["usadas"] or any(x["paga_em"] for x in venda["parcelas"]):
+            raise ErroPainel(
+                "Essa venda já tem sessão usada ou parcela paga. Desfaça isso antes de apagar.", 409
+            )
+        self.repo.remover_registro(pacotes.COLECAO, id_venda)
+        self.p._registrar("apagou_venda", cliente=venda["cliente"], venda=id_venda)
+
     def _guardar(self, venda: dict[str, Any], acao: str, **dados: Any) -> None:
         venda["mexida_em"] = self.p._agora().isoformat()
         self.repo.guardar_registro(pacotes.COLECAO, venda["id"], venda)

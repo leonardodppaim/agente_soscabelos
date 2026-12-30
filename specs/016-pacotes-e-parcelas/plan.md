@@ -18,4 +18,4 @@
 ## Riscos
 
 - A Meta pode mudar a categoria do modelo `lembrete_parcela`, se achar que é cobrança ou propaganda
-- Uma venda registrada por engano não pode ser apagada pelo painel: a spec não prevê
+- Só dá para apagar uma venda sem sessão usada nem parcela paga; para as outras, o dono desfaz antes o desconto ou o pagamento
