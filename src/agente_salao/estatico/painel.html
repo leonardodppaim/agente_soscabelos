@@ -371,7 +371,8 @@ function verVenda(v) {
     el("ul", {className: "lista"}, v.parcelas.map((p, n) => el("li", {}, el("div", {className: "item sem"}, el("span", {className: "meio"}, el("b", {}, `${n + 1}ª parcela: ${dinheiro(p.valor)}`),
       el("small", {}, p.paga_em ? `Paga em ${dataCurta(p.paga_em)}, ${FORMAS[p.forma]}` : `Vence em ${dataCurta(p.vence)}${p.vencida ? " · vencida" : ""}${p.lembrada_em ? " · lembrete enviado" : ""}`)),
       p.paga_em ? el("button", {onclick: pagar(n, null)}, "Desfazer") : el("button", {onclick: () => { const f = el("select", {}, Object.entries(FORMAS).map(([k, t]) => el("option", {value: k}, t)));
-        confirmar("Marcar como paga?", `${n + 1}ª parcela de ${v.nome || fone(v.cliente)}: ${dinheiro(p.valor)}.`, "Marcar como paga", async () => { const nova = await api("PUT", `/vendas/${q(v.id)}/parcelas/${n}`, {forma: f.value}); ir(atual); verVenda(nova); }, campo("Forma de pagamento", f)); }}, "Foi paga"))))), erro);
+        confirmar("Marcar como paga?", `${n + 1}ª parcela de ${v.nome || fone(v.cliente)}: ${dinheiro(p.valor)}.`, "Marcar como paga", async () => { const nova = await api("PUT", `/vendas/${q(v.id)}/parcelas/${n}`, {forma: f.value}); ir(atual); verVenda(nova); }, campo("Forma de pagamento", f)); }}, "Foi paga"))))), erro,
+    v.usadas.length || v.parcelas.some(p => p.paga_em) ? "" : el("button", {className: "perigo", onclick: () => confirmar("Apagar esta venda?", `${v.pacote}, de ${v.nome || fone(v.cliente)}. Use só se foi registrada por engano. Não dá para desfazer.`, "Apagar venda", async () => { await api("DELETE", `/vendas/${q(v.id)}`); resultado("Venda apagada."); })}, "Apagar venda"));
 }
 const FORMAS = {pix: "Pix", dinheiro: "dinheiro", cartao: "cartão"};
 const dinheiro = v => v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
