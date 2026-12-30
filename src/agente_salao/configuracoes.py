@@ -31,6 +31,7 @@ class Configuracoes(BaseSettings):
     whatsapp_api_versao: str = "v24.0"
     whatsapp_modelo_lembrete: str = "lembrete_agendamento"
     whatsapp_modelo_aviso_dono: str = "aviso_dono"  # aviso ao dono fora das 24 horas
+    whatsapp_modelo_aviso_cliente: str = "aviso_horario"  # mudança feita pelo dono no painel
     whatsapp_idioma_modelo: str = "pt_BR"
 
     gemini_api_key: str = ""

@@ -44,6 +44,11 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - Categoria: **Utilidade**; idioma: **Português (BR)**
    - Corpo: `Uma cliente precisa de você no WhatsApp do salão. Cliente: {{1}}. Telefone: {{2}}. Motivo: {{3}}. Responda esta mensagem com #ajuda para ver os comandos.`
    - Exemplos: `Maria`, `5511999999999`, `a cliente pediu para falar com uma pessoa`
+7. Modelo de aviso à cliente, usado quando o dono remarca ou cancela pelo painel e ela está há mais de 24 horas sem escrever. Crie:
+   - Nome: `aviso_horario`
+   - Categoria: **Utilidade**; idioma: **Português (BR)**
+   - Corpo: `Olá, {{1}}! Seu horário de {{2}} {{3}}. Se precisar de algo, é só responder esta mensagem.`
+   - Exemplos: `Maria`, `Corte`, `foi remarcado para sexta-feira, 8 de janeiro, às 15:00`
 
 ## 5. Implantar (15 min, no navegador)
 

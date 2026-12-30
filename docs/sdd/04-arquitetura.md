@@ -23,6 +23,7 @@ Python (FastAPI)
 
 - Google Cloud Run (camada gratuita)
 - Cloud Scheduler para lembretes e relatório diário
+- Painel do dono: página única servida pelo próprio FastAPI, sem framework, com entrada por link no WhatsApp (spec 007)
 - Cloud Tasks para a espera antes de responder e novas tentativas de envio (spec 012)
 - Projeto no Google Cloud com conta de faturamento e alerta de orçamento em R$ 1
 

@@ -24,6 +24,8 @@ class RepositorioMemoria:
         self.conversas: dict[str, dict[str, Any]] = {}
         self.configuracao: ConfiguracaoSalao | None = None
         self.processadas: dict[str, datetime] = {}
+        self.convites: dict[str, dict[str, Any]] = {}
+        self.acessos: dict[str, tuple[str, datetime]] = {}
         self.clientes_em: dict[str, datetime] = {}
         self.pendentes: dict[str, dict[str, str]] = {}
         self.auditoria: list[dict[str, Any]] = []
@@ -127,8 +129,51 @@ class RepositorioMemoria:
         for d in self.conversas.values():
             if d.get("procuracao_telefone") == telefone:
                 d["procuracao_telefone"] = d["procuracao_nome"] = None
-        for colecao in (self.filas, self.ultimas, self.clientes, self.clientes_em, self.conversas):
+        for colecao in (
+            self.filas,
+            self.ultimas,
+            self.convites,
+            self.clientes,
+            self.clientes_em,
+            self.conversas,
+        ):
             colecao.pop(telefone, None)
 
     def limpar_processadas(self, antes_de: datetime) -> None:
         self.processadas = {i: em for i, em in self.processadas.items() if em >= antes_de}
+
+    def guardar_acesso(self, chave: str, tipo: str, expira: datetime) -> None:
+        self.acessos[chave] = (tipo, expira)
+
+    def consumir_link(self, chave: str, agora: datetime) -> bool:
+        with self._trava:
+            tipo, expira = self.acessos.get(chave, ("", agora))
+            if tipo != "link":
+                return False
+            del self.acessos[chave]
+            return expira > agora
+
+    def sessao_valida(self, chave: str, agora: datetime) -> bool:
+        tipo, expira = self.acessos.get(chave, ("", agora))
+        return tipo == "sessao" and expira > agora
+
+    def apagar_acessos(self) -> None:
+        self.acessos.clear()
+
+    def limpar_acessos(self, agora: datetime) -> None:
+        self.acessos = {c: a for c, a in self.acessos.items() if a[1] > agora}
+
+    def listar_clientes(self) -> list[dict[str, Any]]:
+        return [c for tel in self.clientes if (c := self.obter_cliente(tel))]
+
+    def obter_cliente(self, telefone: str) -> dict[str, Any] | None:
+        if telefone not in self.clientes:
+            return None
+        escolha = self.convites.get(telefone, {"convites": None, "convites_em": None})
+        return {"telefone": telefone, "nome": self.clientes[telefone], **escolha}
+
+    def salvar_convites(self, telefone: str, aceita: bool | None, em: str) -> None:
+        self.convites[telefone] = {"convites": aceita, "convites_em": em}
+
+    def conversas_com_humano(self) -> list[Conversa]:
+        return [Conversa.de_dict(d) for d in self.conversas.values() if d["estado"] == "com_humano"]

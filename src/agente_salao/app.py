@@ -19,6 +19,7 @@ from .configuracoes import Configuracoes, obter_configuracoes
 from .espera import Atendente
 from .exclusao import apagar_antigos
 from .lembretes import enviar_lembretes
+from .painel import registrar_painel
 from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
 from .simulador import registrar_simulador
@@ -68,6 +69,7 @@ def montar_dependencias(cfg: Configuracoes) -> Dependencias:
         criar_transcritor(cfg),
         cfg.transcricao_confianca_minima,
         cfg.whatsapp_modelo_aviso_dono,
+        cfg.url_servico,
     )
     return Dependencias(cfg, agente, repo)
 
@@ -172,6 +174,7 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
         return {"ok": True}
 
     registrar_simulador(app, deps)
+    registrar_painel(app, deps)
     return app
 
 

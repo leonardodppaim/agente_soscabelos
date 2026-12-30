@@ -1,31 +1,21 @@
 # Plano técnico: Painel do salão
 
-> Preencher somente depois da spec aprovada.
-
-## Contexto técnico
-
-- Stack: Python (FastAPI) · persistência conforme ADR-0001
-- Padrões: _A definir_
-
 ## Checagem da constituição
 
-- [ ] Nunca marcar mais clientes no mesmo horário do que o serviço permite (padrão: um por vez; atendimento simultâneo só nos serviços em que o dono liberar)
-- [ ] O Google Calendar é a fonte da verdade da agenda
-- [ ] O agente nunca confirma nada que não esteja na agenda; na dúvida, passa para um humano
-- [ ] Dados de clientes protegidos conforme a LGPD
+- [x] O Google Calendar é a fonte da verdade: o painel lê e grava direto nele; se falhar, mostra erro
+- [x] Nunca marcar mais clientes do que o serviço permite: mesma checagem e mesma trava do agente
+- [x] LGPD: acesso só do dono, sem guardar códigos em claro; apagar dados segue a spec 014
 
-## Modelo de dados
+## Como funciona (`painel/`)
 
-_Campos e onde ficam guardados (Calendar ou armazenamento auxiliar)._
-
-## Contratos
-
-_Endpoints, webhooks, eventos ou interfaces públicas._
-
-## Estratégia de testes
-
-Tipos: Unitários, Integração, E2E · Cobertura mínima: _A definir_
+- `acesso.py`: `#painel` cria um código de uso único (10 minutos). Ele vai depois do `#` da URL, para não passar pelos registros do servidor, e só é gasto quando o dono toca em "Entrar", porque o WhatsApp abre links para montar a prévia. A sessão fica em cookie HttpOnly, Secure e SameSite=Strict por 30 dias. O Firestore guarda só o hash
+- `servico.py`: regras sem HTTP. As mudanças usam a trava do `Atendente`, para não cruzar com uma resposta em andamento
+- `rotas.py`: toda rota exige a sessão e o cabeçalho `X-Painel`; um teste percorre todas elas
+- `estatico/painel.html`: página única, sem dependências externas, com CSP por nonce. Textos entram por `textContent`
+- O dono pode marcar fora do expediente, mas não acima do limite do serviço
+- Aviso à cliente fora das 24 horas usa o modelo `aviso_horario`. Se falhar, o painel diz que ela não foi avisada
 
 ## Riscos
 
-_A preencher._
+- Quem tiver o celular desbloqueado do dono entra no painel. Para isso existe "sair de todos os aparelhos"
+- A Meta pode recusar um aviso depois de aceitá-lo; nesse caso, o painel não fica sabendo

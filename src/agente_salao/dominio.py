@@ -139,6 +139,7 @@ class Conversa:
     alvo_evento: str | None = None
     falhas: int = 0
     motivo_humano: str | None = None
+    humano_desde: str | None = None  # quando passou para o dono (spec 007)
     procuracao_telefone: str | None = None
     procuracao_nome: str | None = None
     nome_dispensado: bool = False
