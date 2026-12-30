@@ -8,9 +8,9 @@ from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 
-from .. import retoque
+from .. import pacotes, retoque
 from ..agente.agente import fmt_quando, trava_agenda
 from ..agente.textos import normalizar
 from ..atendimento import devolver_ao_agente
@@ -25,7 +25,9 @@ from ..dominio import (
     PerguntaFrequente,
     Servico,
 )
-from ..exclusao import FUTURO, HISTORICO, apagar_cliente, normalizar_telefone
+from ..exclusao import FUTURO, HISTORICO, apagar_cliente, normalizar_telefone, pendencias
+from .base import ErroPainel, Texto, novo_id
+from .vendas import Vendas
 
 if TYPE_CHECKING:
     from ..agente.agente import Agente
@@ -33,19 +35,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-class ErroPainel(Exception):
-    """Mensagem para o dono, com o código HTTP."""
-
-    def __init__(self, mensagem: str, codigo: int = 400) -> None:
-        super().__init__(mensagem)
-        self.codigo = codigo
-
-
-class _Texto(BaseModel):
-    model_config = {"str_strip_whitespace": True}
-
-
-class DadosServico(_Texto):
+class DadosServico(Texto):
     nome: str = Field(min_length=1, max_length=60)
     duracao_min: int = Field(ge=5, le=600)
     preco: float | None = Field(default=None, ge=0, le=100000)
@@ -57,7 +47,7 @@ class DadosServico(_Texto):
     retoque_dias: int | None = Field(default=None, ge=10, le=365)
 
 
-class DadosPergunta(_Texto):
+class DadosPergunta(Texto):
     tema: str = Field(min_length=1, max_length=80)
     resposta: str = Field(min_length=1, max_length=1000)
     palavras: list[str] = Field(min_length=1, max_length=30)
@@ -71,24 +61,16 @@ class DadosPergunta(_Texto):
         return limpas
 
 
-class DadosMarcacao(_Texto):
+class DadosMarcacao(Texto):
     telefone: str = Field(max_length=30)
     nome: str = Field(min_length=1, max_length=80)
     servico: str
     inicio: datetime
 
 
-class DadosCliente(_Texto):
+class DadosCliente(Texto):
     nome: str = Field(min_length=1, max_length=80)
     convites: bool | None = None
-
-
-def _novo_id(nome: str, usados: set[str]) -> str:
-    base = re.sub(r"[^a-z0-9]+", "_", normalizar(nome)).strip("_") or "item"
-    novo, n = base, 2
-    while novo in usados:
-        novo, n = f"{base}_{n}", n + 1
-    return novo
 
 
 def _telefone_valido(texto: str) -> str:
@@ -101,6 +83,7 @@ def _telefone_valido(texto: str) -> str:
 class Painel:
     def __init__(self, agente: Agente, modelo_cliente: str) -> None:
         self.agente, self.modelo_cliente = agente, modelo_cliente
+        self.vendas = Vendas(self)
 
     @property
     def config(self) -> ConfiguracaoSalao:
@@ -146,7 +129,16 @@ class Painel:
         eventos = self._ler_agenda(
             lambda: self.agente.cal.sobrepostos(*janela_do_dia(self.config, dia))
         )
-        return [self._evento(e) for e in eventos]
+        return self._com_pacotes([self._evento(e) for e in eventos])
+
+    def _com_pacotes(self, eventos: list[dict[str, Any]], cliente: str = "") -> list[dict]:
+        """Diz, em cada horário que já passou, se dá para descontar uma sessão."""
+        if any(e["passado"] for e in eventos):
+            vendas = self.agente.repo.listar_registros(pacotes.COLECAO, cliente)
+            for e in eventos:
+                if e["passado"]:
+                    e["pacote"] = self.vendas.situacao(e, vendas)
+        return eventos
 
     def _servico(self, id_servico: str) -> Servico:
         servico = self.config.servico(id_servico)
@@ -300,7 +292,12 @@ class Painel:
         return {
             **c,
             "futuros": [self._evento(e) for e in eventos if e.fim > agora],
-            "passados": [self._evento(e) for e in reversed(eventos) if e.fim <= agora],
+            "passados": self._com_pacotes(
+                [self._evento(e) for e in reversed(eventos) if e.fim <= agora], telefone
+            ),
+            "vendas": [
+                self.vendas.ver(v, c["nome"]) for v in pacotes.ativas(self.agente, telefone)
+            ],
         }
 
     def salvar_cliente(self, telefone: str, dados: DadosCliente, nova: bool) -> dict[str, Any]:
@@ -317,7 +314,8 @@ class Painel:
         self._registrar("salvou_cliente", cliente=tel, mudou=mudou)
         return self.agente.repo.obter_cliente(tel) or {}
 
-    def apagar_cliente(self, telefone: str) -> None:
+    def apagar_cliente(self, telefone: str, confirmado: bool = False) -> list[str]:
+        """Devolve o que ficou em aberto; nesse caso, só apaga se o dono confirmar."""
         if telefone == self.config.telefone_dono:
             raise ErroPainel("Esse é o seu telefone.")
         futuro = next(
@@ -326,13 +324,26 @@ class Painel:
         if futuro:
             quando = fmt_quando(futuro.inicio.astimezone(self.config.tz))
             raise ErroPainel(f"Ela tem horário em {quando}. Cancele antes de apagar os dados.", 409)
+        em_aberto = pendencias(self.agente, telefone)
+        if em_aberto and not confirmado:
+            return em_aberto
         apagar_cliente(self.agente, telefone)
+        return []
 
     # ------------------------------------------------------------------ cadastro do salão
     def salao(self) -> dict[str, Any]:
         return self.config.model_dump(
             mode="json",
-            include={"nome", "servicos", "horario_funcionamento", "perguntas_frequentes"},
+            include={
+                "nome",
+                "servicos",
+                "horario_funcionamento",
+                "perguntas_frequentes",
+                "pacotes",
+                "chave_pix",
+                "lembrete_parcela",
+                "dias_lembrete_parcela",
+            },
         )
 
     def _salvar_config(self, acao: str, item: str, **mudanca: Any) -> None:
@@ -347,7 +358,7 @@ class Painel:
         if normalizar(dados.nome) in nomes:
             raise ErroPainel("Já existe um serviço com esse nome.", 409)
         if id_servico is None:
-            id_servico = _novo_id(dados.nome, {s.id for s in servicos})
+            id_servico = novo_id(dados.nome, {s.id for s in servicos})
             servicos.append(Servico(id=id_servico, **dados.model_dump()))
             mudou = ["novo"]
         else:
@@ -400,7 +411,7 @@ class Painel:
         ids = {p.id for p in perguntas}
         if id_pergunta is None:
             # "lista_servicos" é reservado pelo interpretador
-            id_pergunta = _novo_id(dados.tema, ids | {"lista_servicos"})
+            id_pergunta = novo_id(dados.tema, ids | {"lista_servicos"})
             perguntas.append(PerguntaFrequente(id=id_pergunta, **dados.model_dump()))
         elif id_pergunta in ids:
             nova = PerguntaFrequente(id=id_pergunta, **dados.model_dump())

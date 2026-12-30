@@ -1,4 +1,4 @@
-"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 015)."""
+"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 016)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import threading
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
-from .. import retoque
+from .. import pacotes, retoque
 from ..armazenamento import Repositorio
 from ..calendario import Calendario
 from ..disponibilidade import cabe, horarios_livres, janela_do_dia, ocupacoes_de
@@ -32,6 +32,7 @@ from .textos import (
     desistiu,
     extrair_nome,
     normalizar,
+    reais,
     remover_dados_pessoais,
     saudacao_do_horario,
     sem_emojis,
@@ -106,6 +107,7 @@ MOTIVOS_PESSOA = {
     "reclamacao": "a cliente fez uma reclamação",
     "saude": "a cliente relatou ou perguntou algo sobre saúde",
     "desconto": "a cliente pediu desconto",
+    "pagamento": "a cliente falou de um pagamento: confira e responda",
     "exclusao": "a cliente pediu para apagar os dados dela (use #apagar <telefone>)",
 }
 
@@ -133,6 +135,7 @@ class Turno:
     retomada: bool = False  # refazendo uma tentativa interrompida (spec 012)
     resumo: str = ""  # o que o dono lê no aviso
     nova: bool = False  # primeira mensagem da conversa
+    com_arquivo: bool = False  # mandou foto ou documento
 
     def dizer(self, texto: str) -> None:
         self.respostas.append(texto)
@@ -238,6 +241,7 @@ class Agente:
             retomada=retomada,
             resumo="\n".join(self._resumo(m) for m in msgs),
             nova=nova,
+            com_arquivo=any(m.tipo in ("image", "document") for m in msgs),
         )
         problema = next(((p, m) for p, m in problemas if p or not m.texto), None)
         if problema:
@@ -260,7 +264,10 @@ class Agente:
         c = t.conversa
         cortesia = separar_cortesia(t.msg.texto)
         if not cortesia.resto:
-            self._responder_cortesia(t, cortesia)
+            if pacotes.parece_comprovante(self, t):
+                self._decidir(t, Interpretacao("precisa_de_pessoa", motivo="pagamento"))
+            else:
+                self._responder_cortesia(t, cortesia)
             return
         contexto = Contexto(
             hoje=self.relogio.agora().date(),
@@ -272,6 +279,9 @@ class Agente:
         nomes = [n for n in (t.msg.nome_perfil, t.cliente_nome) if n and n != "Cliente"]
         interp = self.interp.interpretar(remover_dados_pessoais(cortesia.resto, nomes), contexto)
         cortesias = ("saudacao", "agradecimento", "despedida")
+        sem_pedido = interp.intencao in (*cortesias, "outro", "confirmar")
+        if sem_pedido and pacotes.parece_comprovante(self, t):
+            interp = Interpretacao("precisa_de_pessoa", motivo="pagamento")
         if interp.intencao not in cortesias:
             c.despediu = False
         self._decidir(t, interp)
@@ -580,6 +590,12 @@ class Agente:
             )
             return
 
+        if i.intencao == "consultar_pacote":
+            pacotes.consultar(self, t)
+            if pendencia := self._pendencia(c):
+                t.dizer(pendencia)
+            return
+
         if i.intencao == "duvida":
             self._responder_duvida(t, i)
             return
@@ -635,7 +651,10 @@ class Agente:
                 t.dizer("Tudo bem! 😊 Precisando, é só chamar.")
                 c.despediu = True
         elif i.intencao == "confirmar":
-            t.dizer("Não tenho nada pendente para confirmar. Quer marcar um horário?")
+            if pacotes.lembrada_ha_pouco(self, t.cliente_tel):
+                t.dizer("Combinado! 😊")
+            else:
+                t.dizer("Não tenho nada pendente para confirmar. Quer marcar um horário?")
         elif t.de_audio and not t.pelo_dono:
             # Áudio transcrito que o agente não entendeu: o dono assume na hora (spec 003)
             t.dizer(
@@ -840,8 +859,7 @@ class Agente:
     def _valor(s: Servico) -> str:
         if s.preco is None:
             return "sob consulta"
-        reais = f"{s.preco:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-        return f"{'a partir de ' if s.preco_a_partir else ''}R$ {reais}"
+        return f"{'a partir de ' if s.preco_a_partir else ''}{reais(s.preco)}"
 
     def _ficha(self, s: Servico) -> str:
         linhas = [s.nome + (f": {s.descricao}" if s.descricao else "")]

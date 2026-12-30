@@ -17,14 +17,15 @@ from pydantic import BaseModel
 
 from ..dominio import Faixa
 from .acesso import VALIDADE_SESSAO, entrar, sessao_valida
+from .base import ErroPainel
 from .servico import (
     DadosCliente,
     DadosMarcacao,
     DadosPergunta,
     DadosServico,
-    ErroPainel,
     Painel,
 )
+from .vendas import DadosCobranca, DadosPacote, DadosVenda, Forma
 
 if TYPE_CHECKING:
     from ..app import Dependencias
@@ -37,6 +38,10 @@ CAMPOS = {
     "preco": "o preço",
     "max_simultaneos": "clientes ao mesmo tempo (de 1 a 10)",
     "retoque_dias": "o prazo do retoque (de 10 a 365 dias)",
+    "sessoes": "o número de sessões (de 1 a 100)",
+    "valor": "o valor das parcelas",
+    "vence": "o vencimento das parcelas",
+    "dias_lembrete_parcela": "os dias de antecedência (de 1 a 15)",
     "descricao": "a descrição (até 500 letras)",
     "observacoes": "as observações (até 500 letras)",
     "tema": "o assunto",
@@ -58,6 +63,10 @@ class PedidoRemarcar(BaseModel):
 
 class PedidoFalta(BaseModel):
     faltou: bool
+
+
+class PedidoPagamento(BaseModel):
+    forma: Forma | None = None
 
 
 class PedidoNovaCliente(DadosCliente):
@@ -196,9 +205,48 @@ def registrar(app: FastAPI, deps: Callable[[], Dependencias]) -> None:
         return mudar(lambda p: p.salvar_cliente(telefone, dados, nova=False))
 
     @api.delete("/clientes/{telefone}")
-    def apagar_cliente(telefone: str) -> dict[str, bool]:
-        mudar(lambda p: p.apagar_cliente(telefone))
+    def apagar_cliente(telefone: str, confirmado: bool = False) -> dict[str, Any]:
+        em_aberto = mudar(lambda p: p.apagar_cliente(telefone, confirmado))
+        return {"apagado": not em_aberto, "em_aberto": em_aberto}
+
+    # pacotes
+    @api.post("/pacotes")
+    def novo_pacote(dados: DadosPacote) -> dict[str, str]:
+        return {"id": mudar(lambda p: p.vendas.salvar_pacote(None, dados))}
+
+    @api.put("/pacotes/{id_pacote}")
+    def salvar_pacote(id_pacote: str, dados: DadosPacote) -> dict[str, str]:
+        return {"id": mudar(lambda p: p.vendas.salvar_pacote(id_pacote, dados))}
+
+    @api.delete("/pacotes/{id_pacote}")
+    def tirar_pacote(id_pacote: str) -> dict[str, bool]:
+        mudar(lambda p: p.vendas.tirar_pacote(id_pacote))
         return {"ok": True}
+
+    @api.put("/cobranca")
+    def cobranca(dados: DadosCobranca) -> dict[str, bool]:
+        mudar(lambda p: p.vendas.salvar_cobranca(dados))
+        return {"ok": True}
+
+    @api.get("/vendas")
+    def vendas() -> list[dict[str, Any]]:
+        return obter().vendas.listar()
+
+    @api.post("/vendas")
+    def vender(dados: DadosVenda) -> dict[str, Any]:
+        return mudar(lambda p: p.vendas.vender(dados))
+
+    @api.put("/vendas/{id_venda}/parcelas/{numero}")
+    def pagar(id_venda: str, numero: int, pedido: PedidoPagamento) -> dict[str, Any]:
+        return mudar(lambda p: p.vendas.pagar(id_venda, numero, pedido.forma))
+
+    @api.post("/agendamentos/{id_evento}/sessao")
+    def descontar(id_evento: str) -> dict[str, int]:
+        return {"restam": mudar(lambda p: p.vendas.descontar(id_evento))}
+
+    @api.delete("/agendamentos/{id_evento}/sessao")
+    def desfazer_desconto(id_evento: str) -> dict[str, int]:
+        return {"restam": mudar(lambda p: p.vendas.desfazer_desconto(id_evento))}
 
     # cadastro do salão
     @api.post("/servicos")

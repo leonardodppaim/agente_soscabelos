@@ -32,6 +32,14 @@ class PerguntaFrequente(BaseModel):
     palavras: list[str] = []
 
 
+class Pacote(BaseModel):
+    id: str
+    nome: str
+    servico_id: str
+    sessoes: int = Field(ge=1)
+    preco: float = Field(gt=0)
+
+
 class Faixa(BaseModel):
     inicio: time
     fim: time
@@ -57,6 +65,10 @@ class ConfiguracaoSalao(BaseModel):
     antecedencia_cancelamento_horas: int = 2
     horas_lembrete: int = 24
     perguntas_frequentes: list[PerguntaFrequente] = []
+    pacotes: list[Pacote] = []  # spec 016
+    chave_pix: str = ""
+    lembrete_parcela: bool = False
+    dias_lembrete_parcela: int = Field(default=3, ge=1, le=15)
 
     @field_validator("horario_funcionamento")
     @classmethod

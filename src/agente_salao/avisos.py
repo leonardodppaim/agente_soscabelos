@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from .agente.agente import JANELA_24H
 from .configuracoes import Configuracoes
+from .pacotes import enviar_lembretes_de_parcela
 from .retoque import enviar_convites
 
 if TYPE_CHECKING:
@@ -38,6 +39,9 @@ def rodar_avisos(agente: Agente, cfg: Configuracoes) -> dict[str, int]:
     tarefas: dict[str, Callable[[], int]] = {}
     if hora_de_avisar(agente.relogio.agora()):
         tarefas["convites"] = lambda: enviar_convites(agente, cfg.whatsapp_modelo_convite)
+        tarefas["parcelas"] = lambda: enviar_lembretes_de_parcela(
+            agente, cfg.whatsapp_modelo_parcela
+        )
     feitos = {}
     for nome, tarefa in tarefas.items():
         try:

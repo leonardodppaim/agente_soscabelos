@@ -74,7 +74,7 @@ Sugestão: comece pela **A** por algumas semanas e depois decida entre B e C. O 
 6. Cadastre a **forma de pagamento** na conta do WhatsApp.
 7. Crie o **usuário do sistema** no portfólio do salão, atribua o app e a conta do WhatsApp com controle total e gere o **token permanente** (validade "Nunca", permissões `whatsapp_business_messaging` e `whatsapp_business_management`).
 8. Copie a **Chave secreta do app** (App Secret), o **Phone number ID** e o **WABA ID** do número do salão.
-9. Crie os modelos `lembrete_agendamento`, `aviso_dono`, `aviso_horario` e `convite_retoque` e espere a aprovação. Os textos estão em [implantacao.md](implantacao.md), passo 4.
+9. Crie os modelos `lembrete_agendamento`, `aviso_dono`, `aviso_horario`, `convite_retoque` e `lembrete_parcela` e espere a aprovação. Os textos estão em [implantacao.md](implantacao.md), passo 4.
 
 Os tokens vão direto para o script, nunca para conversas, e-mail ou repositório.
 
@@ -129,6 +129,7 @@ Faça com o celular do dono e outro no papel de cliente:
 - [ ] Uma foto com legenda e outra sem legenda chegam ao WhatsApp do dono
 - [ ] `#painel` manda o link; o dono entra, confere serviços, preços e horários e marca um horário de teste
 - [ ] Depois de marcar pela primeira vez, a cliente é perguntada sobre os convites; PARAR desliga
+- [ ] O dono cadastra um pacote e a chave Pix, registra uma venda de teste, desconta uma sessão e marca uma parcela como paga
 - [ ] `#apagar <telefone>` pede confirmação e apaga os dados de uma cliente de teste
 - [ ] Marcar, com o evento aparecendo na agenda com o nome certo
 - [ ] Remarcar e cancelar, com a agenda mudando junto
