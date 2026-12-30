@@ -54,7 +54,7 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    cd agente_soscabelos
    PROJETO=ID-DO-PROJETO bash scripts/implantar.sh
    ```
-3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria a rotina de lembretes. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda, telefone do dono e ID da conta do WhatsApp Business (WABA ID).
+3. O script ativa as APIs, cria o Firestore, a conta de serviço, os segredos, publica no Cloud Run e cria as rotinas de lembretes e de limpeza de dados antigos. Ele vai pedir: token do WhatsApp, App Secret, chave do Gemini, Phone number ID, ID da agenda, telefone do dono e ID da conta do WhatsApp Business (WABA ID).
 4. No fim, ele mostra a **URL de callback** e o **token de verificação**.
 
 ## 6. Ligar o webhook e publicar o app (10 min)

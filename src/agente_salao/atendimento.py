@@ -10,6 +10,7 @@ from .agente.agente import AJUDA_DONO, fmt_hora
 from .agente.interpretador import identificar_servico
 from .agente.textos import data_por_extenso
 from .dominio import Conversa, MensagemRecebida
+from .exclusao import apagar_a_pedido
 
 if TYPE_CHECKING:
     from .agente.agente import Agente
@@ -33,11 +34,12 @@ def executar_comando_dono(agente: Agente, texto: str) -> None:
         if not tel:
             responder(f"Use: {cmd} <telefone>")
             return
-        conversa = agente.repo.obter_conversa(tel) or Conversa(contato=tel)
+        conversa = agente._carregar_conversa(tel)
         if cmd == "#assumir":
             agente.passar_para_humano(conversa, "o dono assumiu a conversa")
         else:
             conversa.reiniciar()
+            conversa.midias = []
             agente._salvar(conversa)
             agente.repo.registrar_auditoria("devolveu_ao_agente", {"contato": tel})
             responder(f"Conversa com {tel} devolvida ao agente.")
@@ -83,6 +85,8 @@ def executar_comando_dono(agente: Agente, texto: str) -> None:
         agente.processar(
             MensagemRecebida(id="", contato=dono, texto=pedido.strip() or "quero marcar")
         )
+    elif cmd == "#apagar":
+        responder(apagar_a_pedido(agente, resto))
     elif cmd == "#servicos":
         linhas = []
         for sv in agente.config.servicos:

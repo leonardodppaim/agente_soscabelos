@@ -70,6 +70,9 @@ class CanalCaptura:
     def mostrar_digitando(self, id_mensagem: str) -> None:
         pass  # o simulador responde na hora (spec 012)
 
+    def encaminhar_midia(self, contato: str, midia: dict[str, str]) -> None:
+        self.enviar_texto(contato, midia["legenda"])
+
     def baixar_midia(self, midia_id: str) -> bytes:
         raise LookupError("o simulador só envia texto")
 

@@ -9,6 +9,7 @@ class CanalFake:
         self.modelos: list[tuple[str, str, list[str]]] = []
         self.midias: dict[str, bytes] = {}
         self.digitando: list[str] = []
+        self.encaminhadas: list[tuple[str, dict[str, str]]] = []
 
     def enviar_texto(self, contato: str, texto: str) -> None:
         self.enviadas.append((contato, texto))
@@ -21,6 +22,9 @@ class CanalFake:
 
     def mostrar_digitando(self, id_mensagem: str) -> None:
         self.digitando.append(id_mensagem)
+
+    def encaminhar_midia(self, contato: str, midia: dict[str, str]) -> None:
+        self.encaminhadas.append((contato, midia))
 
     def baixar_midia(self, midia_id: str) -> bytes:
         if midia_id not in self.midias:

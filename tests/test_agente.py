@@ -132,7 +132,7 @@ def test_audio_que_falha_passa_para_o_dono(amb):
     r = amb.audio(None)
     assert "responsável" in r and "texto" not in r and "escrev" not in r
     assert amb.conversa().estado == "com_humano"
-    [aviso] = _avisos_ao_dono(amb)
+    aviso = _avisos_ao_dono(amb)[0]
     assert "não consegui transcrever o áudio" in aviso
 
 
@@ -140,7 +140,7 @@ def test_audio_com_transcricao_incerta_passa_para_o_dono_com_o_texto(amb):
     r = amb.audio("quero um corchi amanhã", confianca=0.3)
     assert "responsável" in r
     assert amb.conversa().estado == "com_humano"
-    [aviso] = _avisos_ao_dono(amb)
+    aviso = _avisos_ao_dono(amb)[0]
     assert "incerta" in aviso and "quero um corchi amanhã" in aviso
 
 
@@ -179,7 +179,8 @@ def test_foto_sem_legenda_passa_para_o_dono(amb):
     assert r.startswith("Recebi sua foto!") and "texto" not in r
     assert amb.conversa().estado == "com_humano"
     aviso = _avisos_ao_dono(amb)[0]
-    assert "foto sem legenda" in aviso and "veja no WhatsApp do salão" in aviso
+    assert "foto sem legenda" in aviso
+    assert amb.canal.encaminhadas[0][1]["midia_id"] == "f1"  # spec 013
 
 
 def test_figurinha_e_reacao_sao_ignoradas(amb):
@@ -194,10 +195,9 @@ def test_com_humano_dono_recebe_transcricao_e_legenda(amb):
     amb.audio("pode ser às 15h?")
     amb.enviar("olha esse corte", tipo="image", midia_id="f2")
     amb.enviar("", tipo="video", midia_id="v1")
-    avisos = _avisos_ao_dono(amb)
-    assert avisos[-3].endswith("(áudio) pode ser às 15h?")
-    assert avisos[-2].endswith("(foto) olha esse corte")
-    assert avisos[-1].endswith("(vídeo) veja no WhatsApp do salão")
+    assert _avisos_ao_dono(amb)[-1].endswith("(áudio) pode ser às 15h?")
+    _, foto, video = [m["legenda"] for _, m in amb.canal.encaminhadas]
+    assert foto.endswith("(foto) olha esse corte") and video.endswith("(vídeo)")
 
 
 def test_dono_marca_para_cliente(amb):

@@ -1,0 +1,101 @@
+"""Módulo 014 — Exclusão de dados: por prazo (rotina diária) ou a pedido da cliente."""
+
+from __future__ import annotations
+
+import logging
+import re
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
+
+from .agente.textos import data_por_extenso
+from .whatsapp.meta import normalizar_celular_br
+
+if TYPE_CHECKING:
+    from .agente.agente import Agente
+
+log = logging.getLogger(__name__)
+HISTORICO = timedelta(days=5 * 365)
+FUTURO = timedelta(days=2 * 365)
+PROCESSADAS = timedelta(days=30)
+
+
+def _apagar(agente: Agente, telefone: str) -> None:
+    """Pode ser repetido: se parar no meio, a cliente continua na lista da próxima vez."""
+    agora = agente.relogio.agora()
+    agente.repo.apagar_contato(telefone)
+    for ag in agente.cal.agendamentos_do_cliente(telefone, agora - HISTORICO):
+        servico = agente.config.servico(ag.servico_id)
+        agente.cal.anonimizar(ag.id_evento, servico.nome if servico else "Atendimento")
+
+
+def apagar_antigos(agente: Agente, dias: int, maximo: int) -> int:
+    agora = agente.relogio.agora()
+    limite = agora - timedelta(days=dias)
+    # A agenda vem primeiro: se ela falhar, ninguém é apagado.
+    eventos = [
+        e
+        for e in agente.cal.agendamentos_entre(agora - HISTORICO, agora + FUTURO)
+        if e.criado_pelo_agente and e.telefone
+    ]
+    ultimo: dict[str, datetime] = agente.repo.contatos()
+    for e in eventos:
+        ultimo[e.telefone] = max(e.fim, ultimo.get(e.telefone, e.fim))
+    dono = agente.config.telefone_dono
+    vencidos = [tel for tel, quando in ultimo.items() if quando < limite and tel != dono]
+    agente.repo.limpar_processadas(agora - PROCESSADAS)
+    if len(vencidos) > maximo:
+        log.error("Limpeza parada: %s contatos, acima do limite de %s", len(vencidos), maximo)
+        if dono:
+            motivo = (
+                f"a limpeza automática ia apagar os dados de {len(vencidos)} clientes de uma vez "
+                "e parou por segurança. Avise quem cuida do sistema"
+            )
+            agente._avisar_dono(f"Atenção: {motivo}.", "Sistema", "-", motivo)
+        return 0
+    apagados = 0
+    for tel in vencidos:
+        try:
+            _apagar(agente, tel)
+            apagados += 1
+        except Exception:  # noqa: BLE001 - tenta de novo amanhã
+            log.exception("Falha ao apagar os dados de um contato")
+    if apagados:
+        agente.repo.registrar_auditoria(
+            "dados_apagados", {"motivo": "prazo", "quantidade": apagados}
+        )
+    return apagados
+
+
+def _telefone(texto: str) -> str:
+    digitos = re.sub(r"\D", "", texto)
+    if len(digitos) in (10, 11):
+        digitos = "55" + digitos
+    return normalizar_celular_br(digitos)
+
+
+def apagar_a_pedido(agente: Agente, pedido: str) -> str:
+    """Comando #apagar do dono. Devolve a resposta para ele."""
+    m = re.fullmatch(r"([\d\s()+.-]+?)\s*(sim)?[.!]?", pedido.strip(), re.IGNORECASE)
+    tel = _telefone(m[1]) if m else ""
+    if not tel:
+        return "Use: #apagar <telefone>"
+    if tel == agente.config.telefone_dono:
+        return "Esse é o seu telefone. O comando apaga só dados de clientes."
+    agora = agente.relogio.agora()
+    eventos = agente.cal.agendamentos_do_cliente(tel, agora - HISTORICO)
+    if not eventos and tel not in agente.repo.contatos():
+        return f"Não encontrei dados guardados de {tel}."
+    if futuro := next((e for e in eventos if e.fim > agora), None):
+        return (
+            f"{tel} tem horário marcado em {data_por_extenso(futuro.inicio.date())}, às "
+            f"{futuro.inicio:%H:%M}. Cancele o horário na agenda antes de apagar os dados."
+        )
+    nome = agente.repo.obter_nome_cliente(tel) or (eventos[-1].nome_cliente if eventos else "")
+    if not m[2]:
+        return (
+            f"Apagar todos os dados de {nome or 'cliente sem nome'} ({tel})? Não dá para "
+            f"desfazer. Para confirmar, responda: #apagar {tel} SIM"
+        )
+    _apagar(agente, tel)
+    agente.repo.registrar_auditoria("dados_apagados", {"motivo": "pedido", "quantidade": 1})
+    return f"Pronto: os dados de {tel} foram apagados."

@@ -16,6 +16,10 @@ class CanalMensagens(Protocol):
     def enviar_texto(self, contato: str, texto: str) -> None: ...
     def enviar_modelo(self, contato: str, nome: str, parametros: list[str]) -> None: ...
     def baixar_midia(self, midia_id: str) -> bytes: ...
+    def encaminhar_midia(self, contato: str, midia: dict[str, str]) -> None:
+        """Reenvia um arquivo recebido. `midia`: tipo, midia_id, arquivo e legenda (spec 013)."""
+        ...
+
     def enviar_aviso(self, contato: str, nome: str, parametros: list[str], texto: str) -> None:
         """Modelo aprovado (vale fora das 24 horas); se a Meta recusar, tenta o texto."""
         ...
@@ -37,6 +41,21 @@ def _normalizar(numero: str) -> str:
     from .meta import normalizar_celular_br
 
     return normalizar_celular_br(numero)
+
+
+def _detalhe(m: dict[str, Any]) -> str:
+    """Localização vira link do mapa; contato vira nome e telefone."""
+    local = m.get("location")
+    if isinstance(local, dict) and "latitude" in local and "longitude" in local:
+        mapa = f"https://maps.google.com/?q={local['latitude']},{local['longitude']}"
+        return " ".join(p for p in (local.get("name"), local.get("address"), mapa) if p)
+    contatos = m.get("contacts")
+    partes = []
+    for c in contatos if isinstance(contatos, list) else []:
+        nome = (c.get("name") or {}).get("formatted_name", "")
+        fones = [f.get("phone") or f.get("wa_id") or "" for f in c.get("phones") or []]
+        partes.append(" ".join(p for p in (nome, *fones) if p))
+    return "; ".join(p for p in partes if p)
 
 
 def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
@@ -72,6 +91,8 @@ def extrair_mensagens(payload: dict[str, Any]) -> list[MensagemRecebida]:
                         tipo=tipo,
                         nome_perfil=nomes.get(original, ""),
                         midia_id=str(midia.get("id", "")),
+                        arquivo=str(midia.get("filename", "")),
+                        detalhe=_detalhe(m),
                     )
                 )
     return mensagens

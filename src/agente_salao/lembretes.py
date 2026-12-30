@@ -36,6 +36,7 @@ def enviar_lembretes(agente: Agente, nome_modelo: str) -> int:
         conversa = agente.repo.obter_conversa(ag.telefone) or Conversa(contato=ag.telefone)
         if conversa.estado != "com_humano":
             conversa.reiniciar()
+            conversa.midias = []
             conversa.estado, conversa.acao, conversa.alvo_evento = (
                 "confirmando",
                 "lembrete",

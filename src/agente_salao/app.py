@@ -17,6 +17,7 @@ from .calendario import criar_calendario
 from .configuracao import ler_configuracao
 from .configuracoes import Configuracoes, obter_configuracoes
 from .espera import Atendente
+from .exclusao import apagar_antigos
 from .lembretes import enviar_lembretes
 from .privacidade import pagina_privacidade
 from .relogio import RelogioSistema
@@ -140,6 +141,13 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
         d = checar_tarefa(x_tarefa_token)
         with d.atendente.trava:
             return {"enviados": enviar_lembretes(d.agente, d.cfg.whatsapp_modelo_lembrete)}
+
+    @app.post("/tarefas/limpeza")
+    def limpeza(x_tarefa_token: str | None = Header(default=None)) -> dict[str, int]:
+        d = checar_tarefa(x_tarefa_token)
+        with d.atendente.trava:
+            n = apagar_antigos(d.agente, d.cfg.retencao_dias, d.cfg.retencao_max_por_dia)
+        return {"apagados": n}
 
     @app.post("/tarefas/digitando/{id_lote}")
     def digitando(

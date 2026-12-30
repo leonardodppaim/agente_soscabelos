@@ -1,6 +1,6 @@
 # Spec: Fotos e áudios para o dono
 
-- Status: Em revisão (aguardando aprovação do Léo)
+- Status: Aprovada pelo Léo em 2026-12-29
 - Prioridade: Versão completa, etapa 1
 - Depende de: Integração WhatsApp, Atendimento humano, Conversa humanizada
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -75,4 +75,4 @@ Propostas sujeitas à aprovação desta spec.
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
 - [x] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo Léo
+- [x] Aprovada pelo Léo

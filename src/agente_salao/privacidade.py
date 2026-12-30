@@ -6,7 +6,7 @@ from html import escape
 
 from .dominio import ConfiguracaoSalao
 
-ATUALIZADA_EM = "18 de dezembro de 2026"
+ATUALIZADA_EM = "29 de dezembro de 2026"
 
 
 def pagina_privacidade(config: ConfiguracaoSalao) -> str:
@@ -56,6 +56,9 @@ LGPD): os dados são necessários para prestar o serviço que você agenda.</p>
 
 <h2>Com quem os dados são compartilhados</h2>
 <ul>
+<li><strong>Responsável pelo salão:</strong> recebe no WhatsApp dele as fotos, os vídeos e os
+documentos que você envia e, quando a conversa passa para ele, também as mensagens e os
+áudios. O sistema não guarda esses arquivos.</li>
 <li><strong>Meta (WhatsApp):</strong> transmite as mensagens entre você e o salão.</li>
 <li><strong>Google (Google Calendar e Google Cloud):</strong> guarda a agenda do salão e o
 histórico das conversas, em servidores que podem ficar fora do Brasil.</li>
@@ -69,13 +72,15 @@ para melhorar os próprios produtos.</li>
 
 <h2>Por quanto tempo guardamos</h2>
 <p>Enquanto você tiver horários marcados e por até 12 meses depois do último atendimento.
-Depois disso, os dados são apagados, salvo quando a lei exigir guardar por mais tempo.</p>
+Depois disso, os dados são apagados automaticamente, e os horários antigos ficam na agenda sem
+seu nome e telefone, salvo quando a lei exigir guardar por mais tempo.</p>
 
 <h2 id="exclusao">Seus direitos e como pedir a exclusão</h2>
 <p>Você pode pedir a qualquer momento: confirmação de que tratamos seus dados, acesso,
 correção, exclusão, informação sobre compartilhamento e revogação do consentimento, quando
 for o caso. Para pedir, mande pelo WhatsApp do salão a mensagem
-<strong>"quero falar com uma pessoa"</strong> e diga o que deseja. O pedido de exclusão é
+<strong>"quero apagar meus dados"</strong> ou, para os outros pedidos,
+<strong>"quero falar com uma pessoa"</strong>. O pedido de exclusão é
 atendido em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de
 Dados (ANPD).</p>
 

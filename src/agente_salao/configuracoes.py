@@ -53,6 +53,10 @@ class Configuracoes(BaseSettings):
     tarefas_fila: str = "respostas"
     url_servico: str = ""
 
+    # Exclusão de dados (spec 014). Mudar o prazo exige mudar a política de privacidade.
+    retencao_dias: int = 365
+    retencao_max_por_dia: int = 50
+
     # Simulador web (spec 009): vazio desliga; nunca liga com AMBIENTE=producao
     simulador_chave: str = ""
 
