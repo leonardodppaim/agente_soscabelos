@@ -49,6 +49,8 @@ Importar agenda atual do salão (Google Calendar ou papel?) e lista de clientes,
 | Convite | Firestore (`convites_enviados`) | Serviços, atendimentos, data e se ela marcou depois (spec 015) |
 | Pacote | Configuração do salão | Nome, serviço, sessões e preço (spec 016) |
 | Venda de pacote | Firestore (`vendas`) | Cópia do pacote na venda, sessões usadas e parcelas |
+| Produto | Configuração do salão | Nome, linha, tamanho, preço, descrição e se está à venda (spec 017) |
+| Encomenda | Firestore (`encomendas`) | Preço da hora do pedido e situação: nova, comprada, chegou, entregue ou cancelada |
 | Conversa | Firestore | Estado da conversa, "atendida por humano", últimas mensagens |
 | Mensagens em espera | Firestore (`lotes`) | Apagadas assim que a resposta é enviada (spec 012) |
 | Arquivos pendentes | Firestore (`midias_pendentes`) | Só a referência na Meta, até o dono escrever ou por 7 dias (spec 013) |

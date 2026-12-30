@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field, field_validator
 
-from .. import pacotes, retoque
+from .. import encomendas, pacotes, retoque
 from ..agente.agente import fmt_quando, trava_agenda
 from ..agente.textos import normalizar
 from ..atendimento import devolver_ao_agente
@@ -25,8 +25,9 @@ from ..dominio import (
     PerguntaFrequente,
     Servico,
 )
-from ..exclusao import FUTURO, HISTORICO, apagar_cliente, normalizar_telefone, pendencias
-from .base import ErroPainel, Texto, novo_id
+from ..exclusao import FUTURO, HISTORICO, apagar_cliente, pendencias
+from .base import ErroPainel, Texto, novo_id, telefone_valido
+from .produtos import Produtos
 from .vendas import Vendas
 
 if TYPE_CHECKING:
@@ -73,17 +74,13 @@ class DadosCliente(Texto):
     convites: bool | None = None
 
 
-def _telefone_valido(texto: str) -> str:
-    tel = normalizar_telefone(texto)
-    if not re.fullmatch(r"55\d{10,11}", tel):
-        raise ErroPainel("Confira o telefone: use DDD e número, como 11 99999-9999.")
-    return tel
-
-
 class Painel:
-    def __init__(self, agente: Agente, modelo_cliente: str) -> None:
+    def __init__(
+        self, agente: Agente, modelo_cliente: str, modelo_chegada: str = "encomenda_chegou"
+    ) -> None:
         self.agente, self.modelo_cliente = agente, modelo_cliente
         self.vendas = Vendas(self)
+        self.produtos = Produtos(self, modelo_chegada)
 
     @property
     def config(self) -> ConfiguracaoSalao:
@@ -175,7 +172,7 @@ class Painel:
         return quando.astimezone(tz) if quando.tzinfo else quando.replace(tzinfo=tz)
 
     def marcar(self, dados: DadosMarcacao) -> dict[str, Any]:
-        tel, servico = _telefone_valido(dados.telefone), self._servico(dados.servico)
+        tel, servico = telefone_valido(dados.telefone), self._servico(dados.servico)
         inicio = self._local(dados.inicio)
         fim = inicio + timedelta(minutes=servico.duracao_min)
         with trava_agenda:
@@ -295,13 +292,14 @@ class Painel:
             "passados": self._com_pacotes(
                 [self._evento(e) for e in reversed(eventos) if e.fim <= agora], telefone
             ),
+            "encomendas": encomendas.abertas(self.agente, telefone),
             "vendas": [
                 self.vendas.ver(v, c["nome"]) for v in pacotes.ativas(self.agente, telefone)
             ],
         }
 
     def salvar_cliente(self, telefone: str, dados: DadosCliente, nova: bool) -> dict[str, Any]:
-        tel = _telefone_valido(telefone) if nova else telefone
+        tel = telefone_valido(telefone) if nova else telefone
         antes = self.agente.repo.obter_cliente(tel)
         if nova and antes:
             raise ErroPainel(f"Esse telefone já está no cadastro: {antes['nome']}.", 409)
@@ -340,6 +338,7 @@ class Painel:
                 "horario_funcionamento",
                 "perguntas_frequentes",
                 "pacotes",
+                "produtos",
                 "chave_pix",
                 "lembrete_parcela",
                 "dias_lembrete_parcela",
@@ -411,7 +410,7 @@ class Painel:
         ids = {p.id for p in perguntas}
         if id_pergunta is None:
             # "lista_servicos" é reservado pelo interpretador
-            id_pergunta = novo_id(dados.tema, ids | {"lista_servicos"})
+            id_pergunta = novo_id(dados.tema, ids | {"lista_servicos", "lista_produtos"})
             perguntas.append(PerguntaFrequente(id=id_pergunta, **dados.model_dump()))
         elif id_pergunta in ids:
             nova = PerguntaFrequente(id=id_pergunta, **dados.model_dump())

@@ -34,6 +34,7 @@ class Configuracoes(BaseSettings):
     whatsapp_modelo_aviso_cliente: str = "aviso_horario"  # mudança feita pelo dono no painel
     whatsapp_modelo_convite: str = "convite_retoque"  # lembrete de retoque (spec 015)
     whatsapp_modelo_parcela: str = "lembrete_parcela"  # parcela perto do vencimento (spec 016)
+    whatsapp_modelo_encomenda: str = "encomenda_chegou"  # produto chegou (spec 017)
     whatsapp_idioma_modelo: str = "pt_BR"
 
     gemini_api_key: str = ""

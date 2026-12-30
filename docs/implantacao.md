@@ -59,6 +59,11 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - Categoria: **Utilidade**; idioma: **Português (BR)**
    - Corpo: `Olá, {{1}}! Passando para lembrar com carinho: a parcela de {{2}} do pacote {{3}} vence em {{4}}. A chave Pix do salão é {{5}}. Se já pagou, pode desconsiderar.`
    - Exemplos: `Maria`, `R$ 100,00`, `Cronograma capilar`, `sexta-feira, 8 de janeiro`, `pix@exemplo.com`
+10. Encomenda chegou (spec 017). Crie:
+   - Nome: `encomenda_chegou`
+   - Categoria: **Utilidade**; idioma: **Português (BR)**
+   - Corpo: `Olá, {{1}}! Boa notícia: sua encomenda chegou. Produto: {{2}}. É só passar no salão para retirar. Se precisar de algo, responda esta mensagem.`
+   - Exemplos: `Maria`, `1 × Shampoo Hidratante (300 ml)`
 
 ## 5. Implantar (15 min, no navegador)
 

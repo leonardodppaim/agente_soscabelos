@@ -45,13 +45,15 @@ para o WhatsApp do salão.</p>
 <li>Sua resposta, quando o salão perguntar se você aceita receber convites,
 e os convites enviados;</li>
 <li>Seus agendamentos: serviço, data, horário e situação (marcado, remarcado, cancelado);</li>
-<li>Os pacotes que você comprar no salão: sessões usadas, parcelas, vencimentos e pagamentos.</li>
+<li>Os pacotes que você comprar no salão: sessões usadas, parcelas, vencimentos e pagamentos;</li>
+<li>Os produtos que você encomendar: quantidade, preço, situação e pagamento.</li>
 </ul>
 
 <h2>Para que usamos</h2>
 <p>Somente para marcar, remarcar, cancelar e consultar seus horários, enviar a confirmação
-e o lembrete do atendimento, controlar seus pacotes, lembrar do vencimento das parcelas e
-permitir que o responsável pelo salão atenda você quando for preciso. Não vendemos seus dados.</p>
+e o lembrete do atendimento, controlar seus pacotes, lembrar do vencimento das parcelas,
+cuidar das suas encomendas e permitir que o responsável pelo salão atenda você quando for
+preciso. Não vendemos seus dados.</p>
 <p><strong>Convites de retoque:</strong> se você autorizar, o salão também avisa quando estiver
 perto da hora de voltar. Sem a sua autorização, nenhum convite é enviado. Para parar de receber,
 responda <strong>PARAR</strong> a qualquer momento. Não enviamos outras propagandas.</p>
@@ -78,8 +80,8 @@ para melhorar os próprios produtos.</li>
 </ul>
 
 <h2>Por quanto tempo guardamos</h2>
-<p>Enquanto você tiver horários marcados, sessões a usar ou parcelas em aberto, e por até 12
-meses depois do último atendimento, compra ou contato.
+<p>Enquanto você tiver horários marcados, sessões a usar, parcelas em aberto ou
+encomendas em andamento, e por até 12 meses depois do último atendimento, compra ou contato.
 Depois disso, os dados são apagados automaticamente, e os horários antigos ficam na agenda sem
 seu nome e telefone, salvo quando a lei exigir guardar por mais tempo.</p>
 

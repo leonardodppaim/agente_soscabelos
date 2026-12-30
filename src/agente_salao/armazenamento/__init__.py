@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from ..configuracoes import Configuracoes
 
 
-COLECOES_DA_CLIENTE = ("convites_enviados", "vendas")
+COLECOES_DA_CLIENTE = ("convites_enviados", "vendas", "encomendas")
 
 
 class Repositorio(Protocol):
