@@ -60,7 +60,7 @@ Ordem aprovada pelo Léo em 2026-12-29. Cada etapa tem spec própria e é mostra
 
 1. [Fotos e áudios para o dono](../../specs/013-midia-para-o-dono/spec.md) e [Exclusão de dados](../../specs/014-exclusao-de-dados/spec.md) (dependem de: Atendimento humano)
 2. [Painel do salão](../../specs/007-painel-do-salao/spec.md): agenda, clientes, serviços e autorização para receber convites (depende de: Configuração do salão)
-3. [Lembrete de retoque](../../specs/015-lembrete-de-retoque/spec.md) (depende de: Painel). Exige autorização da cliente e mudança na política de privacidade, que hoje diz que os dados não são usados para propaganda
+3. [Lembrete de retoque](../../specs/015-lembrete-de-retoque/spec.md) (depende de: Painel). Só para quem autorizou
 4. [Pacotes, sessões e parcelas](../../specs/016-pacotes-e-parcelas/spec.md) (depende de: Painel)
 5. [Produtos e encomendas](../../specs/017-produtos-e-encomendas/spec.md) (depende de: Painel)
 6. Teste completo com o cliente

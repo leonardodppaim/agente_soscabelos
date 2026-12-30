@@ -1,4 +1,4 @@
-"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 014)."""
+"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 015)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import threading
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
+from .. import retoque
 from ..armazenamento import Repositorio
 from ..calendario import Calendario
 from ..disponibilidade import cabe, horarios_livres, janela_do_dia, ocupacoes_de
@@ -189,6 +190,23 @@ class Agente:
         problemas = [(self._preparar_texto(m), m) for m in msgs]
         conversa = self._carregar_conversa(contato)
         nova = conversa.atualizada_em is None
+        parou, vazias = False, []
+        for m in msgs if contato != dono else []:
+            pediu, resto = retoque.separar_parar(m.texto)
+            parou = parou or pediu
+            if pediu and conversa.estado != "com_humano":  # o dono recebe a mensagem inteira
+                m.texto = resto
+                vazias += [] if resto else [m]
+        if parou:
+            retoque.guardar_escolha(self, contato, aceita=False)
+            self.canal.enviar_texto(contato, retoque.PAROU)
+            if conversa.acao in ("convites", "convite"):
+                conversa.acao = conversa.servico_id = None
+            problemas = [(p, m) for p, m in problemas if m not in vazias]
+            msgs = [m for _, m in problemas]
+            if not msgs:
+                self._salvar(conversa)
+                return
         if conversa.estado == "com_humano":
             self._salvar(conversa)
             if dono and contato != dono:
@@ -196,6 +214,8 @@ class Agente:
                     self._repassar_ao_dono(m)
             return
 
+        if contato != dono:
+            retoque.abrir_convite(self, conversa)
         if dono and contato != dono:
             novas = [self._referencia(m) for m in msgs if self._tem_arquivo(m)]
             conversa.midias = (conversa.midias + novas)[-MAX_MIDIAS:]
@@ -244,7 +264,7 @@ class Agente:
             return
         contexto = Contexto(
             hoje=self.relogio.agora().date(),
-            estado=c.estado,
+            estado="confirmando" if c.acao in ("convites", "convite") else c.estado,
             servicos=self.config.servicos,
             qtd_opcoes=len(c.opcoes),
             perguntas=self.config.perguntas_frequentes,
@@ -464,6 +484,8 @@ class Agente:
         """A cliente pode responder ao lembrete até a hora marcada, não só nas 2 horas seguintes."""
         if conversa.estado == "confirmando" and conversa.acao == "lembrete":
             return timedelta(hours=self.config.horas_lembrete)
+        if conversa.acao in ("convites", "convite"):
+            return timedelta(hours=24)
         return EXPIRA_CONVERSA
 
     def _salvar(self, conversa: Conversa) -> None:
@@ -506,6 +528,8 @@ class Agente:
     # ------------------------------------------------------------------ decisão
     def _decidir(self, t: Turno, i: Interpretacao) -> None:
         c = t.conversa
+        if retoque.responder(self, t, i):
+            return
         if i.intencao == "falar_com_humano":
             if t.pelo_dono:
                 t.dizer("Você já é o responsável. Use #ajuda para ver os comandos.")
@@ -944,9 +968,13 @@ class Agente:
                 "pelo_dono": t.pelo_dono,
             },
         )
+        convites = ""
+        if acao_log == "marcou":
+            retoque.registrar_marcacao(self, t.cliente_tel)
+            convites = retoque.pergunta_apos_marcar(self, t)
         t.dizer(
             f"Prontinho! ✅ {servico.nome} {texto} para {fmt_quando(inicio)}. "
-            f"Você vai receber um lembrete um dia antes. {random.choice(TE_ESPERAMOS)}"
+            f"Você vai receber um lembrete um dia antes. {random.choice(TE_ESPERAMOS)}{convites}"
         )
         if t.pelo_dono and t.cliente_tel.isdigit():
             self.canal.enviar_texto(
@@ -956,6 +984,8 @@ class Agente:
                 f"{fmt_quando(inicio)}.",
             )
         c.reiniciar()
+        if convites:
+            c.acao = "convites"
         if t.pelo_dono:
             c.procuracao_telefone = c.procuracao_nome = None
 

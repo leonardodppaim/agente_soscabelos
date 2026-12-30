@@ -8,6 +8,7 @@ from google.api_core.exceptions import AlreadyExists
 from google.cloud import firestore
 
 from ..dominio import ConfiguracaoSalao, Conversa, Lote
+from . import COLECOES_DA_CLIENTE
 from .memoria import juntar
 
 
@@ -133,6 +134,8 @@ class RepositorioFirestore:
                 doc.reference.update({campo: firestore.DELETE_FIELD})
         for colecao in ("lotes", "midias_pendentes"):
             self._apagar(self._onde(colecao, "contato", telefone))
+        for colecao in COLECOES_DA_CLIENTE:
+            self._apagar(self._onde(colecao, "cliente", telefone))
         for doc in self._onde("conversas", "procuracao_telefone", telefone):
             doc.reference.update({"procuracao_telefone": None, "procuracao_nome": None})
         for colecao in ("filas", "ultimas_mensagens", "clientes", "conversas"):
@@ -189,7 +192,7 @@ class RepositorioFirestore:
     @staticmethod
     def _cliente(doc: firestore.DocumentSnapshot) -> dict[str, Any]:
         d = doc.to_dict() or {}
-        campos = {c: d.get(c) for c in ("convites", "convites_em")}
+        campos = {c: d.get(c) for c in ("convites", "convites_em", "convites_perguntado_em")}
         return {"telefone": doc.id, "nome": d.get("nome", ""), **campos}
 
     def listar_clientes(self) -> list[dict[str, Any]]:
@@ -208,6 +211,26 @@ class RepositorioFirestore:
             },
             merge=True,
         )
+
+    def marcar_convites_perguntado(self, telefone: str, em: str) -> None:
+        self.db.collection("clientes").document(telefone).set(
+            {"convites_perguntado_em": em, "atualizado_em": firestore.SERVER_TIMESTAMP}, merge=True
+        )
+
+    # ------------------------------------------------------------------ registros da cliente
+    def guardar_registro(self, colecao: str, id_registro: str, dados: dict[str, Any]) -> None:
+        self.db.collection(colecao).document(id_registro).set(dados)
+
+    def obter_registro(self, colecao: str, id_registro: str) -> dict[str, Any] | None:
+        return self.db.collection(colecao).document(id_registro).get().to_dict()
+
+    def listar_registros(self, colecao: str, cliente: str = "") -> list[dict[str, Any]]:
+        if cliente:
+            return [d.to_dict() for d in self._onde(colecao, "cliente", cliente)]
+        return [d.to_dict() for d in self.db.collection(colecao).stream()]
+
+    def remover_registro(self, colecao: str, id_registro: str) -> None:
+        self.db.collection(colecao).document(id_registro).delete()
 
     def conversas_com_humano(self) -> list[Conversa]:
         docs = self._onde("conversas", "estado", "com_humano")

@@ -66,7 +66,7 @@ Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/gui
 - [Fotos e áudios para o dono](specs/013-midia-para-o-dono/spec.md) — Versão completa
 - [Exclusão de dados](specs/014-exclusao-de-dados/spec.md) — Versão completa
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão completa
-- [Lembrete de retoque](specs/015-lembrete-de-retoque/spec.md) — em revisão
+- [Lembrete de retoque](specs/015-lembrete-de-retoque/spec.md)
 - [Pacotes e parcelas](specs/016-pacotes-e-parcelas/spec.md) — em revisão
 - [Produtos e encomendas](specs/017-produtos-e-encomendas/spec.md) — em revisão
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro

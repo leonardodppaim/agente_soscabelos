@@ -36,6 +36,7 @@ CAMPOS = {
     "duracao_min": "a duração (de 5 a 600 minutos)",
     "preco": "o preço",
     "max_simultaneos": "clientes ao mesmo tempo (de 1 a 10)",
+    "retoque_dias": "o prazo do retoque (de 10 a 365 dias)",
     "descricao": "a descrição (até 500 letras)",
     "observacoes": "as observações (até 500 letras)",
     "tema": "o assunto",
@@ -53,6 +54,10 @@ class PedidoEntrada(BaseModel):
 class PedidoRemarcar(BaseModel):
     inicio: datetime
     avisar: bool
+
+
+class PedidoFalta(BaseModel):
+    faltou: bool
 
 
 class PedidoNovaCliente(DadosCliente):
@@ -163,6 +168,15 @@ def registrar(app: FastAPI, deps: Callable[[], Dependencias]) -> None:
     @api.delete("/agendamentos/{id_evento}")
     def cancelar(id_evento: str, avisar: bool) -> dict[str, Any]:
         return mudar(lambda p: p.cancelar(id_evento, avisar))
+
+    @api.put("/agendamentos/{id_evento}/falta")
+    def falta(id_evento: str, pedido: PedidoFalta) -> dict[str, bool]:
+        mudar(lambda p: p.marcar_falta(id_evento, pedido.faltou))
+        return {"ok": True}
+
+    @api.get("/convites")
+    def convites() -> list[dict[str, Any]]:
+        return obter().convites()
 
     # clientes
     @api.get("/clientes")

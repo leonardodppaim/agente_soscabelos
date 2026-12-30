@@ -193,12 +193,18 @@ function linhaEvento(e, comData) {
   const inteiro = hora(e.inicio) === hora(e.fim) && e.inicio !== e.fim;
   const partes = [el("time", {}, comData ? dataCurta(e.inicio) : inteiro ? "Dia todo" : hora(e.inicio)),
     el("span", {className: "meio"}, el("b", {}, comData ? e.servico_nome || e.titulo : e.cliente || e.titulo), el("small", {}, [comData ? "" : e.servico_nome, inteiro ? "" : `${hora(e.inicio)} às ${hora(e.fim)}`, e.telefone ? "" : "criado no Google"].filter(Boolean).join(" · "))),
-    e.confirmado ? el("span", {className: "tag"}, "Confirmou") : ""];
-  return e.editavel ? el("button", {className: "item", onclick: () => verEvento(e)}, partes) : el("div", {className: "item"}, partes);
+    e.faltou ? el("span", {className: "tag"}, "Não veio") : e.confirmado ? el("span", {className: "tag"}, "Confirmou") : ""];
+  return e.editavel || e.passado ? el("button", {className: "item", onclick: () => verEvento(e)}, partes) : el("div", {className: "item"}, partes);
 }
 function verEvento(e) {
   abrir(e.cliente || e.titulo, el("p", {}, `${e.servico_nome || e.titulo}, ${dataLonga(e.inicio)}, das ${hora(e.inicio)} às ${hora(e.fim)}`), el("p", {className: "dica"}, fone(e.telefone)),
-    el("div", {className: "acoes"}, el("button", {className: "pri", onclick: () => remarcar(e)}, "Remarcar"), el("button", {className: "perigo", onclick: () => cancelar(e)}, "Cancelar horário")));
+    e.passado ? acoesPassado(e) : el("div", {className: "acoes"}, el("button", {className: "pri", onclick: () => remarcar(e)}, "Remarcar"), el("button", {className: "perigo", onclick: () => cancelar(e)}, "Cancelar horário")));
+}
+function acoesPassado(e) {
+  const fazer = f => async ev => { ev.target.disabled = true; try { await f(); } catch (x) { avisar(x.message); ev.target.disabled = false; } };
+  return el("div", {className: "acoes"}, el("button", {onclick: fazer(async () => {
+    await api("PUT", `/agendamentos/${q(e.id)}/falta`, {faltou: !e.faltou}); resultado(e.faltou ? "Falta desfeita." : "Marcado que ela não veio.");
+  })}, e.faltou ? "Desfazer: ela veio" : "Ela não veio"));
 }
 function resultado(texto, avisada) {
   fechar(); ir(atual);
@@ -266,7 +272,7 @@ async function telaClientes(minha) {
   await carregar();
 }
 function escolhaConvites(valor) {
-  const op = [["sim", "Aceita", true], ["nao", "Não aceita", false], ["nada", "Ainda não perguntei", null]].map(([id, rotulo, v]) => [el("input", {type: "radio", name: "convites", value: id, checked: (valor ?? null) === v}), rotulo, v]);
+  const op = [["sim", "Aceita", true], ["nao", "Não aceita", false], ["nada", "Sem resposta", null]].map(([id, rotulo, v]) => [el("input", {type: "radio", name: "convites", value: id, checked: (valor ?? null) === v}), rotulo, v]);
   return {campo: el("fieldset", {}, el("legend", {}, "Receber convites do salão"), el("small", {}, "Registre só o que a cliente respondeu."), op.map(([i, r]) => marca(r, i))), valor: () => op.find(([i]) => i.checked)[2]};
 }
 function novaCliente() {
@@ -281,7 +287,7 @@ async function verCliente(telefone) {
   const bloco = (t, l, v) => [el("h3", {}, t), l.length ? el("ul", {className: "lista"}, l.map(e => el("li", {}, linhaEvento(e, true)))) : el("p", {className: "dica"}, v)];
   abrir(c.nome || "Cliente", el("p", {className: "dica"}, fone(c.telefone)), el("button", {onclick: () => marcar(c)}, "Marcar horário para ela"),
     el("div", {}, bloco("Próximos horários", c.futuros, "Nenhum horário marcado."), bloco("Histórico", c.passados, "Nenhum atendimento ainda.")),
-    formulario([campo("Nome", nome), conv.campo, c.convites_em && el("small", {}, `Resposta registrada em ${dataCurta(c.convites_em)}.`)], "Salvar", async () => {
+    formulario([campo("Nome", nome), conv.campo, c.convites_em ? el("small", {}, `Resposta registrada em ${dataCurta(c.convites_em)}.`) : c.convites_perguntado_em && el("small", {}, `O agente perguntou em ${dataCurta(c.convites_perguntado_em)}. Sem resposta, vale como não aceita.`)], "Salvar", async () => {
       await api("PUT", `/clientes/${q(telefone)}`, {nome: nome.value, convites: conv.valor()}); resultado("Cliente salva.");
     }, el("button", {type: "button", className: "perigo", onclick: () => confirmar("Apagar os dados?", `Nome, telefone e conversa de ${c.nome || "esta cliente"} serão apagados. Os horários antigos ficam na agenda sem identificação. Não dá para desfazer.`, "Apagar dados", async () => {
       await api("DELETE", `/clientes/${q(telefone)}`); resultado("Dados apagados.");
@@ -312,17 +318,19 @@ async function telaCadastro() {
     el("h3", {}, "Horário de atendimento"), el("p", {}, resumo.map(r => [r, el("br")])), el("p", {}, el("button", {onclick: horarios}, "Mudar horários")),
     el("div", {className: "topo"}, el("h3", {}, "Perguntas frequentes"), el("button", {onclick: () => pergunta()}, "Nova pergunta")),
     salao.perguntas_frequentes.length ? el("ul", {className: "lista"}, salao.perguntas_frequentes.map(p => linha(p.tema, p.resposta, () => pergunta(p)))) : el("p", {className: "dica"}, "Nenhuma pergunta cadastrada."),
+    el("h3", {}, "Convites de retoque"), el("p", {className: "dica"}, "Veja quem foi convidada e quem marcou depois."), el("p", {}, el("button", {onclick: verConvites}, "Ver convites enviados")),
     el("h3", {}, "Acesso"), el("button", {className: "perigo", onclick: () => confirmar("Sair de todos os aparelhos?", "Todos os acessos ao painel param de valer, inclusive este.", "Sair de todos", async () => { await api("POST", "/sair-de-todos"); fechar(); telaEntrada("Pronto, você saiu de todos os aparelhos."); })}, "Sair de todos os aparelhos"));
 }
 function servico(s) {
   const nome = el("input", {value: s?.nome || ""}), dur = el("input", {type: "number", inputMode: "numeric", min: 5, max: 600, step: 5, value: s?.duracao_min ?? 60}),
     preco = el("input", {inputMode: "decimal", value: s?.preco == null ? "" : String(s.preco).replace(".", ",")}), partir = el("input", {type: "checkbox", checked: !!s?.preco_a_partir}),
+    ret = el("input", {type: "number", inputMode: "numeric", min: 10, max: 365, value: s?.retoque_dias ?? ""}),
     max = el("input", {type: "number", inputMode: "numeric", min: 1, max: 10, value: s?.max_simultaneos ?? 1}), desc = el("textarea", {value: s?.descricao || ""}), obs = el("textarea", {value: s?.observacoes || ""}), sin = el("input", {value: (s?.sinonimos || []).join(", ")});
   abrir(s ? s.nome : "Novo serviço", formulario([campo("Nome", nome), el("div", {className: "dois"}, campo("Duração (min)", dur), campo("Clientes ao mesmo tempo", max)),
-    campo("Preço (R$)", preco, "Deixe vazio para “sob consulta”."), marca("É um preço “a partir de”", partir), campo("Descrição", desc, "O agente usa este texto para explicar o serviço."), campo("Observações", obs), campo("Outros nomes", sin, "Como as clientes chamam, separados por vírgula.")], "Salvar", async () => {
+    campo("Preço (R$)", preco, "Deixe vazio para “sob consulta”."), marca("É um preço “a partir de”", partir), campo("Prazo do retoque (dias)", ret, "Quem autorizou recebe um convite 7 dias antes. Deixe vazio para não convidar."), campo("Descrição", desc, "O agente usa este texto para explicar o serviço."), campo("Observações", obs), campo("Outros nomes", sin, "Como as clientes chamam, separados por vírgula.")], "Salvar", async () => {
     const texto = preco.value.replace(/[R$\s]/g, ""), p = texto ? Number(texto.includes(",") ? texto.replaceAll(".", "").replace(",", ".") : texto) : null;
     if (Number.isNaN(p)) throw new Falha("Confira o preço.");
-    const d = {nome: nome.value, duracao_min: Number(dur.value), max_simultaneos: Number(max.value), preco: p, preco_a_partir: partir.checked, descricao: desc.value, observacoes: obs.value, sinonimos: lista(sin.value)};
+    const d = {nome: nome.value, duracao_min: Number(dur.value), max_simultaneos: Number(max.value), preco: p, preco_a_partir: partir.checked, retoque_dias: ret.value ? Number(ret.value) : null, descricao: desc.value, observacoes: obs.value, sinonimos: lista(sin.value)};
     await api(s ? "PUT" : "POST", s ? `/servicos/${q(s.id)}` : "/servicos", d); await salvo("Serviço salvo. O agente já usa os novos dados.");
   }, s && el("button", {type: "button", className: "perigo", onclick: async () => {
     try {
@@ -330,6 +338,12 @@ function servico(s) {
       confirmar(`Tirar ${s.nome}?`, "O agente deixa de oferecer este serviço." + (futuros ? ` ${futuros === 1 ? "Há 1 horário marcado, que continua" : `Há ${futuros} horários marcados, que continuam`} na agenda.` : ""), "Tirar serviço", async () => { await api("DELETE", `/servicos/${q(s.id)}?confirmado=true`); await salvo("Serviço tirado do cadastro."); });
     } catch (e) { avisar(e.message); }
   }}, "Tirar")));
+}
+async function verConvites() {
+  let l; try { l = await api("GET", "/convites"); } catch (e) { return avisar(e.message); }
+  abrir("Convites enviados", l.length ? el("ul", {className: "lista"}, l.map(c => el("li", {}, el("div", {className: "item sem"},
+    el("span", {className: "meio"}, el("b", {}, c.cliente || fone(c.telefone)), el("small", {}, `${dataCurta(c.em)} · ${c.servicos.join(" e ")}`)), c.marcou_em ? el("span", {className: "tag"}, "Marcou") : "")))) :
+    el("p", {className: "vazio"}, "Nenhum convite enviado. Defina o prazo do retoque em cada serviço."));
 }
 function horarios() {
   const dias = DIAS.map(([id, nome]) => {

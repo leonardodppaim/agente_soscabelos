@@ -22,6 +22,7 @@ class Servico(BaseModel):
     descricao: str = ""
     observacoes: str = ""
     preco_a_partir: bool = False
+    retoque_dias: int | None = Field(default=None, ge=10, le=365)  # vazio: sem convite (015)
 
 
 class PerguntaFrequente(BaseModel):
@@ -132,7 +133,7 @@ class Interpretacao:
 class Conversa:
     contato: str
     estado: str = "livre"  # livre | escolhendo_horario | pedindo_nome | confirmando | com_humano
-    acao: str | None = None  # marcar | remarcar | cancelar | lembrete
+    acao: str | None = None  # marcar | remarcar | cancelar | lembrete | convites | convite
     servico_id: str | None = None
     opcoes: list[str] = field(default_factory=list)  # ISO datetimes oferecidos
     escolhido: str | None = None

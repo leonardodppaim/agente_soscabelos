@@ -49,6 +49,11 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - Categoria: **Utilidade**; idioma: **Português (BR)**
    - Corpo: `Olá, {{1}}! Seu horário de {{2}} {{3}}. Se precisar de algo, é só responder esta mensagem.`
    - Exemplos: `Maria`, `Corte`, `foi remarcado para sexta-feira, 8 de janeiro, às 15:00`
+8. Convite de retoque (spec 015), só para quem autorizou. Crie:
+   - Nome: `convite_retoque`
+   - Categoria: **Marketing**; idioma: **Português (BR)**
+   - Corpo: `Olá, {{1}}! Está chegando a hora do retoque de {{2}}. Quer marcar um horário? Responda SIM que eu mostro os horários livres. Para não receber mais convites, responda PARAR.`
+   - Exemplos: `Maria`, `Coloração`
 
 ## 5. Implantar (15 min, no navegador)
 
