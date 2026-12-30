@@ -7,6 +7,7 @@ import re
 from pydantic import BaseModel
 
 from ..agente.textos import normalizar
+from ..exclusao import normalizar_telefone
 
 
 class ErroPainel(Exception):
@@ -27,3 +28,10 @@ def novo_id(nome: str, usados: set[str]) -> str:
     while novo in usados:
         novo, n = f"{base}_{n}", n + 1
     return novo
+
+
+def telefone_valido(texto: str) -> str:
+    tel = normalizar_telefone(texto)
+    if not re.fullmatch(r"55\d{10,11}", tel):
+        raise ErroPainel("Confira o telefone: use DDD e número, como 11 99999-9999.")
+    return tel

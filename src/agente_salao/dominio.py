@@ -40,6 +40,16 @@ class Pacote(BaseModel):
     preco: float = Field(gt=0)
 
 
+class Produto(BaseModel):
+    id: str
+    nome: str
+    linha: str = ""
+    tamanho: str = ""
+    preco: float = Field(gt=0)
+    descricao: str = ""
+    ativo: bool = True
+
+
 class Faixa(BaseModel):
     inicio: time
     fim: time
@@ -66,6 +76,7 @@ class ConfiguracaoSalao(BaseModel):
     horas_lembrete: int = 24
     perguntas_frequentes: list[PerguntaFrequente] = []
     pacotes: list[Pacote] = []  # spec 016
+    produtos: list[Produto] = []  # spec 017
     chave_pix: str = ""
     lembrete_parcela: bool = False
     dias_lembrete_parcela: int = Field(default=3, ge=1, le=15)
@@ -87,6 +98,9 @@ class ConfiguracaoSalao(BaseModel):
 
     def servico(self, servico_id: str) -> Servico | None:
         return next((s for s in self.servicos if s.id == servico_id), None)
+
+    def produto(self, produto_id: str) -> Produto | None:
+        return next((p for p in self.produtos if p.id == produto_id), None)
 
     def pergunta(self, pergunta_id: str) -> PerguntaFrequente | None:
         return next((p for p in self.perguntas_frequentes if p.id == pergunta_id), None)
@@ -138,19 +152,27 @@ class Interpretacao:
     confianca: float = 1.0
     pergunta: str | None = None  # id da pergunta frequente ou "lista_servicos"
     fora_da_lista: bool = False  # dúvida sobre procedimento não cadastrado
+    produtos: list[str] = field(default_factory=list)  # ids do catálogo (spec 017)
+    quantidade: int | None = None
     motivo: str | None = None  # por que precisa de uma pessoa (spec 012)
 
 
 @dataclass
 class Conversa:
     contato: str
-    estado: str = "livre"  # livre | escolhendo_horario | pedindo_nome | confirmando | com_humano
-    acao: str | None = None  # marcar | remarcar | cancelar | lembrete | convites | convite
+    estado: str = "livre"  # livre | escolhendo_horario | escolhendo_produto | pedindo_nome |
+    # confirmando | com_humano
+    acao: str | None = None  # marcar | remarcar | cancelar | lembrete | convites | convite |
+    # produto | encomendar | cancelar_encomenda
     servico_id: str | None = None
     opcoes: list[str] = field(default_factory=list)  # ISO datetimes oferecidos
     escolhido: str | None = None
     alvo_evento: str | None = None
     falhas: int = 0
+    produto_id: str | None = None  # encomenda em andamento (spec 017)
+    quantidade: int | None = None
+    preco_mostrado: float | None = None
+    itens: list[str] = field(default_factory=list)  # ids da lista numerada
     motivo_humano: str | None = None
     humano_desde: str | None = None  # quando passou para o dono (spec 007)
     procuracao_telefone: str | None = None

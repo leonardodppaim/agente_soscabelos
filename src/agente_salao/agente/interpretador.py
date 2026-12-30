@@ -15,7 +15,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from ..dominio import Interpretacao, PerguntaFrequente, Servico
+from ..dominio import Interpretacao, PerguntaFrequente, Produto, Servico
 from .textos import extrair_data, extrair_hora, extrair_periodo, normalizar
 
 log = logging.getLogger(__name__)
@@ -36,10 +36,15 @@ INTENCOES = [
     "identidade",
     "precisa_de_pessoa",
     "consultar_pacote",
+    "encomendar",
+    "duvida_produto",
+    "consultar_encomenda",
+    "cancelar_encomenda",
     "fora_de_assunto",
     "outro",
 ]
 LISTA_SERVICOS = "lista_servicos"
+LISTA_PRODUTOS = "lista_produtos"
 MOTIVOS = [
     "opiniao",
     "reclamacao",
@@ -76,7 +81,7 @@ _MOTIVOS = [
     (
         "opiniao",
         r"voce acha|vc acha|combina comigo|combina com meu|(voce|vc) recomenda|me recomenda|"
-        r"me indica|sua opiniao|fica melhor em mim",
+        r"me indica|bom para (o )?meu cabelo|sua opiniao|fica melhor em mim",
     ),
 ]
 _FORA = re.compile(
@@ -100,6 +105,7 @@ class Contexto:
     servicos: list[Servico]
     qtd_opcoes: int = 0
     perguntas: list[PerguntaFrequente] = field(default_factory=list)
+    produtos: list[Produto] = field(default_factory=list)  # só os ativos (spec 017)
 
 
 class Interpretador(Protocol):
@@ -124,6 +130,58 @@ def identificar_pergunta(texto: str, perguntas: list[PerguntaFrequente]) -> str 
     return None
 
 
+_COMPRA = re.compile(r"\b(comprar|encomendar|encomenda|encomendo|vende[mr]?|venda)\b")
+_CATALOGO = re.compile(
+    r"\b(que|quais|lista|catalogo|tem|vendem?|ver)\b.{0,30}\bprodutos?\b|"
+    r"\b(o que|quais)\b.{0,15}\bvendem?\b|"
+    r"\b(comprar|encomendar) (um |uns |algum |alguns )?produtos?$"
+)
+_MINHA_ENCOMENDA = re.compile(
+    r"\b(minhas?|meus?) (encomendas?|pedidos?|produtos?)\b|"
+    r"\b(encomenda|pedido|produto)s? (ja )?(chegou|chegaram|chega)\b"
+)
+_CANCELA_ENCOMENDA = re.compile(
+    r"\b(cancel|desist|nao quero mais)\w*\b.{0,30}\b(encomenda|pedido|produto)s?\b"
+)
+_MEDIDA = re.compile(r"(\d+(?:[.,]\d+)?)\s*(ml|mg|kg|g|l|litros?|gramas?)\b")
+_COMUNS = {"de", "da", "do", "para", "pra", "com", "e", "o", "a", "os", "as", "um", "uma", "em"}
+_NUMEROS = {
+    "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6,
+}  # fmt: skip
+
+
+def _palavras(texto: str) -> list[str]:
+    """Palavras sem plural e com a medida junto: "300 ml" vira "300ml"."""
+    t = _MEDIDA.sub(lambda m: f"{m[1]}{m[2][0] if m[2][0] in 'lg' else m[2]}", normalizar(texto))
+    return [
+        p.rstrip("s") if len(p) > 3 else p
+        for p in re.findall(r"[a-z0-9]+(?:[.,][0-9]+[a-z]*)?", t)
+        if p not in _COMUNS
+    ]
+
+
+def identificar_produtos(texto: str, produtos: list[Produto]) -> tuple[list[str], int]:
+    """Os produtos que mais combinam com o texto e quantas palavras combinaram."""
+    ditas = set(_palavras(texto))
+    pontos = {}
+    for p in produtos:
+        if ditas & set(_palavras(p.nome)):
+            pontos[p.id] = len(ditas & set(_palavras(f"{p.nome} {p.linha} {p.tamanho}")))
+    melhor = max(pontos.values(), default=0)
+    return [i for i, n in pontos.items() if n == melhor], melhor
+
+
+def extrair_quantidade(texto: str, produtos: list[Produto]) -> int | None:
+    do_nome = {w for p in produtos for w in _palavras(f"{p.nome} {p.linha} {p.tamanho}")}
+    t = _MEDIDA.sub(" ", normalizar(texto))
+    for w in re.findall(r"[a-z0-9]+", t):
+        if w in _NUMEROS:
+            return _NUMEROS[w]
+        if w.isdigit() and len(w) <= 3 and w not in do_nome:
+            return int(w) or None
+    return None
+
+
 class InterpretadorRegras:
     """Interpretação por palavras-chave. Usada nos testes e como reserva se o Gemini falhar."""
 
@@ -136,6 +194,16 @@ class InterpretadorRegras:
             periodo=extrair_periodo(texto),
         )
         palavras = set(re.findall(r"[a-z0-9]+", t))
+        r.produtos, combinam = identificar_produtos(texto, contexto.produtos)
+        citados = [p for p in contexto.produtos if p.id in r.produtos]
+        if not (r.data or r.hora):
+            r.quantidade = extrair_quantidade(texto, citados)
+        motivo = next((m for m, padrao in _MOTIVOS if re.search(padrao, t)), None)
+        compra = bool(_COMPRA.search(t))
+        # "quero escova" é o serviço; "quero comprar a escova térmica" é o produto.
+        de_produto = compra or (r.produtos and (not r.servico or combinam > 1))
+        faq = identificar_pergunta(texto, contexto.perguntas)
+        de_produto = de_produto and not (r.data or r.hora) and bool(r.produtos or not faq)
         if _IDENTIDADE.search(t):
             r.intencao = "identidade"
         elif _EXCLUSAO.search(t):
@@ -148,15 +216,26 @@ class InterpretadorRegras:
             r"\b(custa|preco|valor do pacote|em (quantas|ate))\b", t
         ):
             r.intencao = "consultar_pacote"
+        elif _CANCELA_ENCOMENDA.search(t):
+            r.intencao = "cancelar_encomenda"
+        elif _MINHA_ENCOMENDA.search(t):
+            r.intencao = "consultar_encomenda"
         elif re.search(r"\b(desmarcar|cancelar|cancela|cancelo|nao vou poder)\b", t):
             r.intencao = "cancelar"
         elif re.search(r"\b(remarcar|reagendar|mudar|trocar|outro horario)\b", t):
             r.intencao = "remarcar"
         elif re.search(r"\b(meus horarios|meu horario|tenho horario|quando e meu|marcado)\b", t):
             r.intencao = "consultar"
-        elif (faq := identificar_pergunta(texto, contexto.perguntas)) and not (r.data or r.hora):
+        elif motivo and de_produto:
+            r.intencao, r.motivo = "precisa_de_pessoa", motivo
+        elif _CATALOGO.search(t) and not r.produtos and not faq:
+            r.intencao, r.pergunta = "duvida_produto", LISTA_PRODUTOS
+        elif de_produto:
+            pergunta = _PERGUNTA.search(t) or re.search(r"\b(tem|vende[mr]?)\b|\?", t)
+            r.intencao = "duvida_produto" if pergunta else "encomendar"
+        elif faq and not (r.data or r.hora):
             r.intencao, r.pergunta = "duvida", faq
-        elif motivo := next((m for m, padrao in _MOTIVOS if re.search(padrao, t)), None):
+        elif motivo:
             r.intencao, r.motivo = "precisa_de_pessoa", motivo
         elif _FORA.search(t):
             r.intencao = "fora_de_assunto"
@@ -203,6 +282,11 @@ class InterpretadorRegras:
 
 def esquema(ctx: Contexto) -> dict[str, Any]:
     perguntas = [p.id for p in ctx.perguntas] + [LISTA_SERVICOS]
+    if ctx.produtos:
+        perguntas.append(LISTA_PRODUTOS)
+    produtos: dict[str, Any] = {"type": "STRING"}
+    if ctx.produtos:
+        produtos["enum"] = [p.id for p in ctx.produtos]
     return {
         "type": "OBJECT",
         "properties": {
@@ -213,6 +297,8 @@ def esquema(ctx: Contexto) -> dict[str, Any]:
             "periodo": {"type": "STRING", "nullable": True, "enum": ["manha", "tarde", "noite"]},
             "opcao": {"type": "INTEGER", "nullable": True},
             "pergunta": {"type": "STRING", "nullable": True, "enum": perguntas},
+            "produtos": {"type": "ARRAY", "nullable": True, "items": produtos},
+            "quantidade": {"type": "INTEGER", "nullable": True},
             "fora_da_lista": {"type": "BOOLEAN", "nullable": True},
             "motivo": {"type": "STRING", "nullable": True, "enum": MOTIVOS},
             "confianca": {"type": "NUMBER"},
@@ -241,6 +327,10 @@ class GeminiInterpretador:
     def _instrucoes(self, ctx: Contexto) -> str:
         servicos = ", ".join(f"{s.id} ({s.nome})" for s in ctx.servicos)
         temas = "; ".join(f"{p.id} ({p.tema})" for p in ctx.perguntas) or "nenhuma"
+        catalogo = (
+            "; ".join(f"{p.id} ({p.nome} {p.linha} {p.tamanho})".strip() for p in ctx.produtos)
+            or "nenhum"
+        )
         return (
             "Você interpreta mensagens de clientes de um salão de beleza no WhatsApp. "
             "Não responda ao cliente: devolva só o JSON pedido.\n"
@@ -253,7 +343,15 @@ class GeminiInterpretador:
             "procedimento, como funciona, duração, valor, ou uma pergunta frequente), "
             "agradecimento, despedida, identidade (pergunta se você é um robô ou uma pessoa), "
             "consultar_pacote (quantas sessões do pacote dela restam, ou quando vence a parcela), "
-            "precisa_de_pessoa, fora_de_assunto, outro (não entendeu).\n"
+            "encomendar (quer comprar um produto), duvida_produto (preço ou informação de um "
+            "produto à venda), consultar_encomenda (situação da encomenda dela), "
+            "cancelar_encomenda, precisa_de_pessoa, fora_de_assunto, outro (não entendeu).\n"
+            f"Produtos à venda (use o id): {catalogo}. Em encomendar e duvida_produto, preencha "
+            "produtos com todos os ids que combinam com o que a cliente disse; se o produto que "
+            "ela pediu não está na lista, ou se a marca é outra, deixe produtos vazio. "
+            f"Use pergunta={LISTA_PRODUTOS} quando perguntarem o que o salão vende. Preencha "
+            "quantidade só com o número de unidades, nunca com o tamanho (300 ml). Pedido de "
+            "indicação de produto é precisa_de_pessoa com motivo opiniao.\n"
             "Use precisa_de_pessoa e preencha motivo quando a mensagem pedir opinião ou "
             "recomendação (opiniao: qual corte combina comigo), reclamar do salão ou do "
             "atendimento (reclamacao), falar de alergia, dor, gravidez ou se um procedimento "
@@ -299,7 +397,8 @@ class GeminiInterpretador:
     @staticmethod
     def _converter(d: dict[str, Any], ctx: Contexto) -> Interpretacao:
         ids = {s.id for s in ctx.servicos}
-        perguntas = {p.id for p in ctx.perguntas} | {LISTA_SERVICOS}
+        perguntas = {p.id for p in ctx.perguntas} | {LISTA_SERVICOS, LISTA_PRODUTOS}
+        produtos = {p.id for p in ctx.produtos}
 
         def _data(v: str | None) -> date | None:
             try:
@@ -323,6 +422,8 @@ class GeminiInterpretador:
             opcao=d.get("opcao"),
             confianca=float(d.get("confianca", 0)),
             pergunta=d.get("pergunta") if d.get("pergunta") in perguntas else None,
+            produtos=[p for p in d.get("produtos") or [] if p in produtos],
+            quantidade=d.get("quantidade") or None,
             fora_da_lista=bool(d.get("fora_da_lista")),
             motivo=d.get("motivo") if d.get("motivo") in MOTIVOS else None,
         )

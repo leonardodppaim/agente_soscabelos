@@ -61,6 +61,7 @@ dialog{border:0;padding:0;width:min(560px,100%);max-width:100%;max-height:92dvh;
 dialog::backdrop{background:#0009}
 .dlg{padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px}
 .dlg .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dlg .cab button{flex:none}
 @media(max-width:600px){dialog{margin:auto 0 0;border-radius:18px 18px 0 0}}
 nav{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--linha);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 nav div{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;max-width:720px;margin:auto}
@@ -291,7 +292,8 @@ async function verCliente(telefone) {
   const nome = el("input", {value: c.nome}), conv = escolhaConvites(c.convites);
   const bloco = (t, l, v) => [el("h3", {}, t), l.length ? el("ul", {className: "lista"}, l.map(e => el("li", {}, linhaEvento(e, true)))) : el("p", {className: "dica"}, v)];
   abrir(c.nome || "Cliente", el("p", {className: "dica"}, fone(c.telefone)), el("button", {onclick: () => marcar(c)}, "Marcar horário para ela"),
-    el("div", {}, c.vendas.length ? [el("h3", {}, "Pacotes"), el("ul", {className: "lista"}, c.vendas.map(v => el("li", {}, linhaVenda(v, true))))] : "", salao.pacotes.length ? el("p", {}, el("button", {onclick: () => vender(c)}, "Vender pacote")) : "", bloco("Próximos horários", c.futuros, "Nenhum horário marcado."), bloco("Histórico", c.passados, "Nenhum atendimento ainda.")),
+    el("div", {}, c.vendas.length ? [el("h3", {}, "Pacotes"), el("ul", {className: "lista"}, c.vendas.map(v => el("li", {}, linhaVenda(v, true))))] : "", c.encomendas.length ? [el("h3", {}, "Encomendas"), el("ul", {className: "lista"}, c.encomendas.map(e => el("li", {}, itemEncomenda(e, true))))] : "",
+    el("div", {className: "acoes"}, salao.pacotes.length ? el("button", {onclick: () => vender(c)}, "Vender pacote") : "", salao.produtos.some(p => p.ativo) ? el("button", {onclick: () => encomendar(c)}, "Encomendar produto") : ""), bloco("Próximos horários", c.futuros, "Nenhum horário marcado."), bloco("Histórico", c.passados, "Nenhum atendimento ainda.")),
     formulario([campo("Nome", nome), conv.campo, c.convites_em ? el("small", {}, `Resposta registrada em ${dataCurta(c.convites_em)}.`) : c.convites_perguntado_em && el("small", {}, `O agente perguntou em ${dataCurta(c.convites_perguntado_em)}. Sem resposta, vale como não aceita.`)], "Salvar", async () => {
       await api("PUT", `/clientes/${q(telefone)}`, {nome: nome.value, convites: conv.valor()}); resultado("Cliente salva.");
     }, el("button", {type: "button", className: "perigo", onclick: () => confirmar("Apagar os dados?", `Nome, telefone e conversa de ${c.nome || "esta cliente"} serão apagados. Os horários antigos ficam na agenda sem identificação. Não dá para desfazer.`, "Apagar dados", async () => {
@@ -299,6 +301,52 @@ async function verCliente(telefone) {
       if (r.apagado) return resultado("Dados apagados.");
       confirmar("Ela tem itens em aberto", `Ainda há ${r.em_aberto.join(", ")}. Se apagar, isso se perde. Não dá para desfazer.`, "Apagar mesmo assim", async () => { await api("DELETE", `/clientes/${q(telefone)}?confirmado=true`); resultado("Dados apagados."); });
     })}, "Apagar dados")));
+}
+
+/* ---------- encomendas ---------- */
+const SITUACOES = {nova: "A comprar", comprada: "Comprada", chegou: "Esperando retirada"};
+const itemEncomenda = (e, semNome) => el("button", {className: "item sem", onclick: () => verEncomenda(e)}, el("span", {className: "meio"}, el("b", {}, semNome ? `${e.quantidade} × ${e.produto}` : e.nome || fone(e.cliente)),
+  el("small", {}, [semNome ? "" : `${e.quantidade} × ${e.produto}`, dinheiro(e.preco * e.quantidade), SITUACOES[e.situacao]].filter(Boolean).join(" · "))), e.avisada === false ? el("span", {className: "tag"}, "Não avisada") : "");
+function partesEncomendas(d) {
+  const grupo = (g, b) => el("li", {}, el("div", {className: "item sem"}, el("span", {className: "meio"}, el("b", {}, `${g.quantidade} × ${g.produto}`)), b || ""));
+  const prontas = d.encomendas.filter(e => e.situacao === "chegou"), outras = d.encomendas.filter(e => e.situacao !== "chegou"), saida = [];
+  if (d.compras.length) saida.push(el("h3", {}, "Lista de compras"), el("ul", {className: "lista"}, d.compras.map(g => grupo(g))), el("p", {}, el("div", {className: "acoes"},
+    el("button", {onclick: async () => { try { await navigator.clipboard.writeText(d.compras.map(g => `${g.quantidade} × ${g.produto}`).join("\n")); avisar("Lista copiada."); } catch { avisar("Não consegui copiar neste aparelho."); } }}, "Copiar lista"),
+    el("button", {onclick: () => confirmar("Marcar como comprada?", "Os itens desta lista passam para “a chegar”. Pedidos novos entram na próxima lista.", "Já comprei", async () => { await api("POST", "/compras", {ids: d.compras.flatMap(g => g.ids)}); resultado("Lista marcada como comprada."); })}, "Já comprei"))));
+  if (d.a_chegar.length) saida.push(el("h3", {}, "A chegar"), el("ul", {className: "lista"}, d.a_chegar.map(g => grupo(g, el("button", {onclick: () => chegada(g)}, "Chegou")))));
+  if (prontas.length) saida.push(el("h3", {}, "Esperando retirada"), el("ul", {className: "lista"}, prontas.map(e => el("li", {}, itemEncomenda(e)))));
+  if (outras.length) saida.push(el("h3", {}, "Quem encomendou"), el("ul", {className: "lista"}, outras.map(e => el("li", {}, itemEncomenda(e)))));
+  return saida;
+}
+function chegada(g) {
+  const n = el("input", {type: "number", inputMode: "numeric", min: 1, value: g.quantidade});
+  confirmar(`Chegou: ${g.produto}`, `As clientes esperam ${g.quantidade}. Quem pediu primeiro é avisada primeiro.`, "Avisar as clientes", async () => {
+    const r = await api("POST", "/chegadas", {produto_id: g.produto_id, quantidade: Number(n.value)});
+    resultado([`${r.avisadas} ${r.avisadas === 1 ? "cliente avisada" : "clientes avisadas"}.`, r.falhas.length ? `Não consegui avisar: ${r.falhas.join(", ")}.` : "", r.esperando ? `${r.esperando} ainda esperando.` : "", r.esperando && r.sobra ? `Sobrou ${r.sobra}, que não completa o próximo pedido: some à próxima chegada.` : ""].filter(Boolean).join(" "));
+  }, campo("Quantos você tem em mãos?", n));
+}
+function verEncomenda(e) {
+  const f = el("select", {}, el("option", {value: ""}, "Ainda não pagou"), Object.entries(FORMAS).map(([k, t]) => el("option", {value: k}, t)));
+  abrir(e.produto, el("p", {}, `${e.nome || fone(e.cliente)}: ${e.quantidade} × ${dinheiro(e.preco)} = ${dinheiro(e.preco * e.quantidade)}`), el("p", {className: "dica"}, `${fone(e.cliente)} · pedido em ${dataCurta(e.em)} · ${SITUACOES[e.situacao]}`),
+    e.avisada === false ? el("p", {className: "erro"}, "Não consegui avisar que chegou: fale com ela.") : "",
+    e.situacao === "chegou" ? formulario([campo("Pagamento", f)], "Entregue", async () => { await api("PUT", `/encomendas/${q(e.id)}/entrega`, {forma: f.value || null}); resultado("Encomenda entregue."); }) : "",
+    el("button", {className: "perigo", onclick: () => confirmar("Cancelar a encomenda?", "A cliente não é avisada por aqui: fale com ela.", "Cancelar encomenda", async () => { await api("DELETE", `/encomendas/${q(e.id)}`); resultado("Encomenda cancelada."); })}, "Cancelar encomenda"));
+}
+function encomendar(c) {
+  const ativos = salao.produtos.filter(p => p.ativo);
+  if (!ativos.length) return avisar("Cadastre os produtos na aba Salão.");
+  const tel = el("input", {type: "tel", value: c ? fone(c.telefone) : "", readOnly: !!c, autocomplete: "off"}), nome = el("input", {value: c?.nome || "", autocomplete: "off"}), n = el("input", {type: "number", inputMode: "numeric", min: 1, max: 100, value: 1});
+  const p = el("select", {}, ativos.map(x => el("option", {value: x.id}, `${nomeProduto(x)}: ${dinheiro(x.preco)}`)));
+  abrir("Nova encomenda", formulario([campo("Telefone da cliente", tel, "Com DDD"), campo("Nome", nome), campo("Produto", p), campo("Quantidade", n)], "Registrar", async () => {
+    await api("POST", "/encomendas", {telefone: c?.telefone || tel.value, nome: nome.value, produto_id: p.value, quantidade: Number(n.value)}); resultado("Encomenda registrada.");
+  }));
+}
+const nomeProduto = p => p.nome + (p.linha || p.tamanho ? ` (${[p.linha, p.tamanho].filter(Boolean).join(", ")})` : "");
+function produto(p) {
+  const nome = el("input", {value: p?.nome || ""}), lin = el("input", {value: p?.linha || ""}), tam = el("input", {value: p?.tamanho || ""}), preco = el("input", {inputMode: "decimal", value: mostrarValor(p?.preco)}), desc = el("textarea", {value: p?.descricao || ""}), ativo = el("input", {type: "checkbox", checked: p?.ativo ?? true});
+  abrir(p ? p.nome : "Novo produto", formulario([campo("Nome", nome, "Exemplo: Shampoo Hidratante"), campo("Linha ou marca", lin), el("div", {className: "dois"}, campo("Tamanho", tam), campo("Preço (R$)", preco)), campo("Descrição", desc, "O agente responde só com o que está aqui."), marca("À venda", ativo), el("small", {}, "Desmarque se saiu de linha. As encomendas em andamento continuam.")], "Salvar", async () => {
+    await api(p ? "PUT" : "POST", p ? `/produtos/${q(p.id)}` : "/produtos", {nome: nome.value, linha: lin.value, tamanho: tam.value, preco: lerValor(preco.value), descricao: desc.value, ativo: ativo.checked}); await salvo("Produto salvo. O agente já usa os novos dados.");
+  }));
 }
 
 /* ---------- vendas ---------- */
@@ -310,11 +358,11 @@ function linhaVenda(v, semNome) {
 }
 async function telaVendas(minha) {
   tela.replaceChildren(el("h2", {}, "Vendas"), el("p", {className: "vazio"}, "Carregando…"));
-  const d = await api("GET", "/vendas"); if (minha !== vez) return;
+  const [d, enc] = await Promise.all([api("GET", "/vendas"), api("GET", "/encomendas")]); if (minha !== vez) return;
   const atrasadas = d.filter(vencida), outras = d.filter(v => !vencida(v));
   const parte = (t, l) => l.length ? [el("h3", {}, t), el("ul", {className: "lista"}, l.map(v => el("li", {}, linhaVenda(v))))] : [];
-  tela.replaceChildren(el("div", {className: "topo"}, el("h2", {}, "Vendas")), ...parte("Parcelas vencidas", atrasadas), ...parte("Pacotes em andamento", outras),
-    d.length ? "" : el("p", {className: "vazio"}, salao.pacotes.length ? "Nenhum pacote em andamento. Para vender, abra a ficha da cliente." : "Cadastre os pacotes na aba Salão. Depois, venda pela ficha da cliente."));
+  tela.replaceChildren(el("div", {className: "topo"}, el("h2", {}, "Vendas"), el("button", {className: "pri", onclick: () => encomendar()}, "Nova encomenda")), ...partesEncomendas(enc), ...parte("Parcelas vencidas", atrasadas), ...parte("Pacotes em andamento", outras),
+    d.length || enc.encomendas.length ? "" : el("p", {className: "vazio"}, salao.pacotes.length ? "Nenhum pacote em andamento. Para vender, abra a ficha da cliente." : "Cadastre os pacotes na aba Salão. Depois, venda pela ficha da cliente."));
 }
 function verVenda(v) {
   const erro = el("p", {className: "erro", role: "alert"});
@@ -391,6 +439,8 @@ async function telaCadastro() {
     el("h3", {}, "Horário de atendimento"), el("p", {}, resumo.map(r => [r, el("br")])), el("p", {}, el("button", {onclick: horarios}, "Mudar horários")),
     el("div", {className: "topo"}, el("h3", {}, "Perguntas frequentes"), el("button", {onclick: () => pergunta()}, "Nova pergunta")),
     salao.perguntas_frequentes.length ? el("ul", {className: "lista"}, salao.perguntas_frequentes.map(p => linha(p.tema, p.resposta, () => pergunta(p)))) : el("p", {className: "dica"}, "Nenhuma pergunta cadastrada."),
+    el("div", {className: "topo"}, el("h3", {}, "Produtos"), el("button", {onclick: () => produto()}, "Novo produto")),
+    salao.produtos.length ? el("ul", {className: "lista"}, salao.produtos.map(p => linha(nomeProduto(p), dinheiro(p.preco) + (p.ativo ? "" : " · fora de linha"), () => produto(p)))) : el("p", {className: "dica"}, "Nenhum produto cadastrado."),
     el("div", {className: "topo"}, el("h3", {}, "Pacotes"), el("button", {onclick: () => pacote()}, "Novo pacote")),
     salao.pacotes.length ? el("ul", {className: "lista"}, salao.pacotes.map(p => linha(p.nome, `${p.sessoes} sessões · ${dinheiro(p.preco)}`, () => pacote(p)))) : el("p", {className: "dica"}, "Nenhum pacote cadastrado."),
     el("p", {}, el("button", {onclick: cobranca}, salao.lembrete_parcela ? "Lembrete de parcela: ligado" : "Lembrete de parcela: desligado")),

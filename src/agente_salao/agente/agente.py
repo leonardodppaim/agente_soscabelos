@@ -1,4 +1,4 @@
-"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 016)."""
+"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 017)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import threading
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
-from .. import pacotes, retoque
+from .. import encomendas, pacotes, retoque
 from ..armazenamento import Repositorio
 from ..calendario import Calendario
 from ..disponibilidade import cabe, horarios_livres, janela_do_dia, ocupacoes_de
@@ -275,6 +275,7 @@ class Agente:
             servicos=self.config.servicos,
             qtd_opcoes=len(c.opcoes),
             perguntas=self.config.perguntas_frequentes,
+            produtos=[p for p in self.config.produtos if p.ativo],
         )
         nomes = [n for n in (t.msg.nome_perfil, t.cliente_nome) if n and n != "Cliente"]
         interp = self.interp.interpretar(remover_dados_pessoais(cortesia.resto, nomes), contexto)
@@ -320,8 +321,9 @@ class Agente:
         nome = f", {t.cliente_nome.split()[0]}" if t.nome_salvo else ""
         return f"{ola}{nome}!" + ("" if serio else f" {emoji}")
 
-    @staticmethod
-    def _pendencia(c: Conversa) -> str:
+    def _pendencia(self, c: Conversa) -> str:
+        if texto := encomendas.pendencia(c):
+            return texto
         if c.estado == "escolhendo_horario" and c.opcoes:
             return "Para continuar, responda com o número da opção de horário."
         if c.estado != "confirmando":
@@ -540,6 +542,9 @@ class Agente:
         c = t.conversa
         if retoque.responder(self, t, i):
             return
+        if i.intencao not in ("falar_com_humano", "precisa_de_pessoa"):
+            if encomendas.responder(self, t, i) or encomendas.atender(self, t, i):
+                return
         if i.intencao == "falar_com_humano":
             if t.pelo_dono:
                 t.dizer("Você já é o responsável. Use #ajuda para ver os comandos.")

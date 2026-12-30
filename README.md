@@ -33,6 +33,7 @@ Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/gui
 | `src/agente_salao/exclusao.py` | Exclusão de dados por prazo e a pedido |
 | `src/agente_salao/atendimento.py` | Comandos do dono e atendimento humano |
 | `src/agente_salao/painel` | Painel do dono: entrada, regras e rotas (página em `estatico/painel.html`) |
+| `src/agente_salao/avisos.py` | Rotina de avisos: convites (`retoque.py`), parcelas (`pacotes.py`) e resumo de encomendas (`encomendas.py`) |
 | `src/agente_salao/simulador.py` | Simulador web com clientes fictícias (`/simulador`) |
 | `config/salao.yaml` | Serviços (com descrição e valor), perguntas frequentes e horários do salão |
 | `scripts/implantar.sh` | Implantação no Cloud Run |
@@ -68,7 +69,7 @@ Instalação nas contas do cliente (produção): [docs/guia-cliente.md](docs/gui
 - [Painel do salão](specs/007-painel-do-salao/spec.md) — Versão completa
 - [Lembrete de retoque](specs/015-lembrete-de-retoque/spec.md)
 - [Pacotes e parcelas](specs/016-pacotes-e-parcelas/spec.md)
-- [Produtos e encomendas](specs/017-produtos-e-encomendas/spec.md) — em revisão
+- [Produtos e encomendas](specs/017-produtos-e-encomendas/spec.md)
 - [Relatórios](specs/008-relatorios/spec.md) — Futuro
 
 ## Automações do Claude Code

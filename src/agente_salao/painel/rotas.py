@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from ..dominio import Faixa
 from .acesso import VALIDADE_SESSAO, entrar, sessao_valida
 from .base import ErroPainel
+from .produtos import DadosChegada, DadosEncomenda, DadosEntrega, DadosProduto
 from .servico import (
     DadosCliente,
     DadosMarcacao,
@@ -42,6 +43,7 @@ CAMPOS = {
     "valor": "o valor das parcelas",
     "vence": "o vencimento das parcelas",
     "dias_lembrete_parcela": "os dias de antecedência (de 1 a 15)",
+    "quantidade": "a quantidade",
     "descricao": "a descrição (até 500 letras)",
     "observacoes": "as observações (até 500 letras)",
     "tema": "o assunto",
@@ -67,6 +69,10 @@ class PedidoFalta(BaseModel):
 
 class PedidoPagamento(BaseModel):
     forma: Forma | None = None
+
+
+class PedidoCompra(BaseModel):
+    ids: list[str]
 
 
 class PedidoNovaCliente(DadosCliente):
@@ -95,7 +101,9 @@ def registrar(app: FastAPI, deps: Callable[[], Dependencias]) -> None:
 
     def obter() -> Painel:
         d = deps()
-        return Painel(d.agente, d.cfg.whatsapp_modelo_aviso_cliente)
+        return Painel(
+            d.agente, d.cfg.whatsapp_modelo_aviso_cliente, d.cfg.whatsapp_modelo_encomenda
+        )
 
     def mudar(acao: Callable[[Painel], Any]) -> Any:
         """Uma mudança por vez, sem cruzar com as respostas do agente em andamento."""
@@ -277,6 +285,41 @@ def registrar(app: FastAPI, deps: Callable[[], Dependencias]) -> None:
     @api.delete("/perguntas/{id_pergunta}")
     def apagar_pergunta(id_pergunta: str) -> dict[str, bool]:
         mudar(lambda p: p.apagar_pergunta(id_pergunta))
+        return {"ok": True}
+
+    # produtos e encomendas
+    @api.post("/produtos")
+    def novo_produto(dados: DadosProduto) -> dict[str, str]:
+        return {"id": mudar(lambda p: p.produtos.salvar(None, dados))}
+
+    @api.put("/produtos/{id_produto}")
+    def salvar_produto(id_produto: str, dados: DadosProduto) -> dict[str, str]:
+        return {"id": mudar(lambda p: p.produtos.salvar(id_produto, dados))}
+
+    @api.get("/encomendas")
+    def encomendas() -> dict[str, Any]:
+        return obter().produtos.listar()
+
+    @api.post("/encomendas")
+    def encomendar(dados: DadosEncomenda) -> dict[str, Any]:
+        return mudar(lambda p: p.produtos.encomendar(dados))
+
+    @api.post("/compras")
+    def comprar(pedido: PedidoCompra) -> dict[str, int]:
+        return {"compradas": mudar(lambda p: p.produtos.comprar(pedido.ids))}
+
+    @api.post("/chegadas")
+    def chegou(dados: DadosChegada) -> dict[str, Any]:
+        return mudar(lambda p: p.produtos.chegou(dados))
+
+    @api.put("/encomendas/{id_encomenda}/entrega")
+    def entregar(id_encomenda: str, dados: DadosEntrega) -> dict[str, bool]:
+        mudar(lambda p: p.produtos.entregar(id_encomenda, dados.forma))
+        return {"ok": True}
+
+    @api.delete("/encomendas/{id_encomenda}")
+    def cancelar_encomenda(id_encomenda: str) -> dict[str, bool]:
+        mudar(lambda p: p.produtos.cancelar(id_encomenda))
         return {"ok": True}
 
     # conversas
