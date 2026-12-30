@@ -47,6 +47,8 @@ Importar agenda atual do salão (Google Calendar ou papel?) e lista de clientes,
 | Cliente | Firestore (`clientes`, um documento por telefone) | Nome informado pela própria cliente na primeira marcação (spec 010); exclusão a pedido do titular |
 | Acesso ao painel | Firestore (`acessos`) | Só o resumo (hash) do link e da sessão, com validade (spec 007) |
 | Convite | Firestore (`convites_enviados`) | Serviços, atendimentos, data e se ela marcou depois (spec 015) |
+| Pacote | Configuração do salão | Nome, serviço, sessões e preço (spec 016) |
+| Venda de pacote | Firestore (`vendas`) | Cópia do pacote na venda, sessões usadas e parcelas |
 | Conversa | Firestore | Estado da conversa, "atendida por humano", últimas mensagens |
 | Mensagens em espera | Firestore (`lotes`) | Apagadas assim que a resposta é enviada (spec 012) |
 | Arquivos pendentes | Firestore (`midias_pendentes`) | Só a referência na Meta, até o dono escrever ou por 7 dias (spec 013) |

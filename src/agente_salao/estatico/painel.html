@@ -53,7 +53,8 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bot
 .horas button{padding:8px 12px;font-variant-numeric:tabular-nums}
 .horas button[aria-pressed=true]{background:var(--vinho);border-color:var(--vinho);color:#fff}
 .dia{border-top:1px solid var(--linha);padding:10px 0}
-.dia .par{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:6px}
+.par{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:6px}
+.par.duas{grid-template-columns:1fr 1fr}
 .acoes{display:flex;flex-wrap:wrap;gap:8px}
 .acoes .pri{flex:1}
 dialog{border:0;padding:0;width:min(560px,100%);max-width:100%;max-height:92dvh;background:var(--bg);color:var(--ink);border-radius:18px;overflow:auto}
@@ -62,8 +63,8 @@ dialog::backdrop{background:#0009}
 .dlg .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
 @media(max-width:600px){dialog{margin:auto 0 0;border-radius:18px 18px 0 0}}
 nav{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--linha);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-nav div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:720px;margin:auto}
-nav button{border:0;font-size:14px;padding:10px 0;white-space:nowrap;min-height:52px;position:relative;background:none}
+nav div{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;max-width:720px;margin:auto}
+nav button{border:0;font-size:13px;padding:10px 0;white-space:nowrap;min-height:52px;position:relative;background:none}
 nav button[aria-current=page]{background:var(--rosa2)}
 #qtd{display:inline-block;min-width:20px;border-radius:99px;background:var(--vinho);color:#fff;font-size:12px;padding:1px 5px;position:absolute;top:2px;right:2px}
 #aviso{position:fixed;inset:auto 16px calc(84px + env(safe-area-inset-bottom));z-index:9;margin:auto;max-width:480px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;border:0;width:fit-content}
@@ -75,6 +76,7 @@ nav button[aria-current=page]{background:var(--rosa2)}
 <nav id="menu" aria-label="Seções" hidden><div>
 <button data-tela="agenda">Agenda</button>
 <button data-tela="clientes">Clientes</button>
+<button data-tela="vendas">Vendas</button>
 <button data-tela="esperando">Esperando<span id="qtd" hidden></span></button>
 <button data-tela="cadastro">Salão</button>
 </div></nav>
@@ -193,7 +195,7 @@ function linhaEvento(e, comData) {
   const inteiro = hora(e.inicio) === hora(e.fim) && e.inicio !== e.fim;
   const partes = [el("time", {}, comData ? dataCurta(e.inicio) : inteiro ? "Dia todo" : hora(e.inicio)),
     el("span", {className: "meio"}, el("b", {}, comData ? e.servico_nome || e.titulo : e.cliente || e.titulo), el("small", {}, [comData ? "" : e.servico_nome, inteiro ? "" : `${hora(e.inicio)} às ${hora(e.fim)}`, e.telefone ? "" : "criado no Google"].filter(Boolean).join(" · "))),
-    e.faltou ? el("span", {className: "tag"}, "Não veio") : e.confirmado ? el("span", {className: "tag"}, "Confirmou") : ""];
+    e.faltou ? el("span", {className: "tag"}, "Não veio") : e.pacote === "descontada" ? el("span", {className: "tag"}, "Sessão usada") : e.confirmado ? el("span", {className: "tag"}, "Confirmou") : ""];
   return e.editavel || e.passado ? el("button", {className: "item", onclick: () => verEvento(e)}, partes) : el("div", {className: "item"}, partes);
 }
 function verEvento(e) {
@@ -204,7 +206,10 @@ function acoesPassado(e) {
   const fazer = f => async ev => { ev.target.disabled = true; try { await f(); } catch (x) { avisar(x.message); ev.target.disabled = false; } };
   return el("div", {className: "acoes"}, el("button", {onclick: fazer(async () => {
     await api("PUT", `/agendamentos/${q(e.id)}/falta`, {faltou: !e.faltou}); resultado(e.faltou ? "Falta desfeita." : "Marcado que ela não veio.");
-  })}, e.faltou ? "Desfazer: ela veio" : "Ela não veio"));
+  })}, e.faltou ? "Desfazer: ela veio" : "Ela não veio"),
+  e.pacote === "disponivel" && !e.faltou && el("button", {className: "pri", onclick: fazer(async () => { const r = await api("POST", `/agendamentos/${q(e.id)}/sessao`); resultado(`Sessão descontada. Restam ${r.restam}.`); })}, "Descontar sessão do pacote"),
+  e.pacote === "descontada" && el("button", {onclick: fazer(async () => { const r = await api("DELETE", `/agendamentos/${q(e.id)}/sessao`); resultado(`Desconto desfeito. Restam ${r.restam}.`); })}, "Desfazer desconto da sessão"),
+  e.pacote === "esgotado" && el("p", {className: "dica"}, "O pacote dela não tem mais sessões."));
 }
 function resultado(texto, avisada) {
   fechar(); ir(atual);
@@ -286,12 +291,80 @@ async function verCliente(telefone) {
   const nome = el("input", {value: c.nome}), conv = escolhaConvites(c.convites);
   const bloco = (t, l, v) => [el("h3", {}, t), l.length ? el("ul", {className: "lista"}, l.map(e => el("li", {}, linhaEvento(e, true)))) : el("p", {className: "dica"}, v)];
   abrir(c.nome || "Cliente", el("p", {className: "dica"}, fone(c.telefone)), el("button", {onclick: () => marcar(c)}, "Marcar horário para ela"),
-    el("div", {}, bloco("Próximos horários", c.futuros, "Nenhum horário marcado."), bloco("Histórico", c.passados, "Nenhum atendimento ainda.")),
+    el("div", {}, c.vendas.length ? [el("h3", {}, "Pacotes"), el("ul", {className: "lista"}, c.vendas.map(v => el("li", {}, linhaVenda(v, true))))] : "", salao.pacotes.length ? el("p", {}, el("button", {onclick: () => vender(c)}, "Vender pacote")) : "", bloco("Próximos horários", c.futuros, "Nenhum horário marcado."), bloco("Histórico", c.passados, "Nenhum atendimento ainda.")),
     formulario([campo("Nome", nome), conv.campo, c.convites_em ? el("small", {}, `Resposta registrada em ${dataCurta(c.convites_em)}.`) : c.convites_perguntado_em && el("small", {}, `O agente perguntou em ${dataCurta(c.convites_perguntado_em)}. Sem resposta, vale como não aceita.`)], "Salvar", async () => {
       await api("PUT", `/clientes/${q(telefone)}`, {nome: nome.value, convites: conv.valor()}); resultado("Cliente salva.");
     }, el("button", {type: "button", className: "perigo", onclick: () => confirmar("Apagar os dados?", `Nome, telefone e conversa de ${c.nome || "esta cliente"} serão apagados. Os horários antigos ficam na agenda sem identificação. Não dá para desfazer.`, "Apagar dados", async () => {
-      await api("DELETE", `/clientes/${q(telefone)}`); resultado("Dados apagados.");
+      const r = await api("DELETE", `/clientes/${q(telefone)}`);
+      if (r.apagado) return resultado("Dados apagados.");
+      confirmar("Ela tem itens em aberto", `Ainda há ${r.em_aberto.join(", ")}. Se apagar, isso se perde. Não dá para desfazer.`, "Apagar mesmo assim", async () => { await api("DELETE", `/clientes/${q(telefone)}?confirmado=true`); resultado("Dados apagados."); });
     })}, "Apagar dados")));
+}
+
+/* ---------- vendas ---------- */
+const vencida = v => v.parcelas.find(p => p.vencida), proxima = v => v.parcelas.find(p => !p.paga_em);
+function linhaVenda(v, semNome) {
+  const p = proxima(v);
+  return el("button", {className: "item sem", onclick: () => verVenda(v)}, el("span", {className: "meio"}, el("b", {}, semNome ? v.pacote : v.nome || fone(v.cliente)),
+    el("small", {}, [semNome ? "" : v.pacote, `${v.restam} de ${v.sessoes} sessões`, p ? `${dinheiro(p.valor)} em ${dataCurta(p.vence)}` : "tudo pago"].filter(Boolean).join(" · "))), vencida(v) ? el("span", {className: "tag"}, "Vencida") : "");
+}
+async function telaVendas(minha) {
+  tela.replaceChildren(el("h2", {}, "Vendas"), el("p", {className: "vazio"}, "Carregando…"));
+  const d = await api("GET", "/vendas"); if (minha !== vez) return;
+  const atrasadas = d.filter(vencida), outras = d.filter(v => !vencida(v));
+  const parte = (t, l) => l.length ? [el("h3", {}, t), el("ul", {className: "lista"}, l.map(v => el("li", {}, linhaVenda(v))))] : [];
+  tela.replaceChildren(el("div", {className: "topo"}, el("h2", {}, "Vendas")), ...parte("Parcelas vencidas", atrasadas), ...parte("Pacotes em andamento", outras),
+    d.length ? "" : el("p", {className: "vazio"}, salao.pacotes.length ? "Nenhum pacote em andamento. Para vender, abra a ficha da cliente." : "Cadastre os pacotes na aba Salão. Depois, venda pela ficha da cliente."));
+}
+function verVenda(v) {
+  const erro = el("p", {className: "erro", role: "alert"});
+  const pagar = (n, forma) => async ev => { ev.target.disabled = true; try { verVenda(await api("PUT", `/vendas/${q(v.id)}/parcelas/${n}`, {forma})); ir(atual); } catch (e) { erro.textContent = e.message; ev.target.disabled = false; } };
+  abrir(v.pacote, el("p", {}, `${v.nome || fone(v.cliente)}: restam ${v.restam} de ${v.sessoes} sessões.`), el("p", {className: "dica"}, "Para descontar uma sessão, toque no horário que já passou, na Agenda ou na ficha dela."),
+    el("ul", {className: "lista"}, v.parcelas.map((p, n) => el("li", {}, el("div", {className: "item sem"}, el("span", {className: "meio"}, el("b", {}, `${n + 1}ª parcela: ${dinheiro(p.valor)}`),
+      el("small", {}, p.paga_em ? `Paga em ${dataCurta(p.paga_em)}, ${FORMAS[p.forma]}` : `Vence em ${dataCurta(p.vence)}${p.vencida ? " · vencida" : ""}${p.lembrada_em ? " · lembrete enviado" : ""}`)),
+      p.paga_em ? el("button", {onclick: pagar(n, null)}, "Desfazer") : el("button", {onclick: () => { const f = el("select", {}, Object.entries(FORMAS).map(([k, t]) => el("option", {value: k}, t)));
+        confirmar("Marcar como paga?", `${n + 1}ª parcela de ${v.nome || fone(v.cliente)}: ${dinheiro(p.valor)}.`, "Marcar como paga", async () => { const nova = await api("PUT", `/vendas/${q(v.id)}/parcelas/${n}`, {forma: f.value}); ir(atual); verVenda(nova); }, campo("Forma de pagamento", f)); }}, "Foi paga"))))), erro);
+}
+const FORMAS = {pix: "Pix", dinheiro: "dinheiro", cartao: "cartão"};
+const dinheiro = v => v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+function lerValor(texto) {
+  const s = texto.replace(/[R$\s]/g, ""), n = s ? Number(s.includes(",") ? s.replaceAll(".", "").replace(",", ".") : s) : null;
+  if (Number.isNaN(n)) throw new Falha("Confira o valor.");
+  return n;
+}
+const mostrarValor = v => v == null ? "" : v.toFixed(2).replace(".", ",");
+function somarMeses(iso, n) {
+  const [a, m, d] = iso.split("-").map(Number), ultimo = new Date(Date.UTC(a, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(a, m - 1 + n, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+function vender(c) {
+  const sel = el("select", {}, salao.pacotes.map(p => el("option", {value: p.id}, `${p.nome} (${dinheiro(p.preco)})`))), num = el("input", {type: "number", inputMode: "numeric", min: 1, max: 24, value: 1}), primeira = el("input", {type: "date", value: salao.hoje});
+  const linhas = el("div"), soma = el("p", {className: "dica"});
+  const total = () => salao.pacotes.find(p => p.id === sel.value).preco;
+  const somar = () => { try { soma.textContent = `Soma: ${dinheiro([...linhas.children].reduce((s, l) => s + (lerValor(l.querySelector("input").value) || 0), 0))} de ${dinheiro(total())}`; } catch { soma.textContent = "Confira os valores."; } };
+  function sugerir() {
+    const n = Math.min(24, Math.max(1, Number(num.value) || 1)), cent = Math.round(total() * 100), base = Math.floor(cent / n);
+    if (!primeira.value) return;
+    linhas.replaceChildren(...Array.from({length: n}, (_, i) => el("div", {className: "par duas"}, el("input", {inputMode: "decimal", value: mostrarValor((base + (i < cent - base * n ? 1 : 0)) / 100), "aria-label": `Valor da ${i + 1}ª parcela`, oninput: somar}), el("input", {type: "date", value: somarMeses(primeira.value, i), "aria-label": `Vencimento da ${i + 1}ª parcela`}))));
+    somar();
+  }
+  [sel, num, primeira].forEach(e => e.addEventListener("change", sugerir)); sugerir();
+  abrir("Vender pacote", el("p", {className: "dica"}, c.nome || fone(c.telefone)), formulario([campo("Pacote", sel), el("div", {className: "dois"}, campo("Parcelas", num), campo("Primeiro vencimento", primeira)), el("fieldset", {}, el("legend", {}, "Valor e vencimento de cada parcela"), linhas, soma)], "Registrar venda", async () => {
+    const parcelas = [...linhas.children].map(l => { const [v, d] = l.querySelectorAll("input"); return {valor: lerValor(v.value), vence: d.value}; });
+    await api("POST", "/vendas", {cliente: c.telefone, pacote_id: sel.value, parcelas}); resultado("Venda registrada.");
+  }));
+}
+function pacote(p) {
+  const nome = el("input", {value: p?.nome || ""}), sv = el("select", {}, salao.servicos.map(s => el("option", {value: s.id, selected: s.id === p?.servico_id}, s.nome))), n = el("input", {type: "number", inputMode: "numeric", min: 1, max: 100, value: p?.sessoes ?? 4}), preco = el("input", {inputMode: "decimal", value: mostrarValor(p?.preco)});
+  abrir(p ? p.nome : "Novo pacote", formulario([campo("Nome", nome), campo("Serviço", sv), el("div", {className: "dois"}, campo("Sessões", n), campo("Preço (R$)", preco)), p && el("small", {}, "As vendas já feitas não mudam.")], "Salvar", async () => {
+    await api(p ? "PUT" : "POST", p ? `/pacotes/${q(p.id)}` : "/pacotes", {nome: nome.value, servico_id: sv.value, sessoes: Number(n.value), preco: lerValor(preco.value)}); await salvo("Pacote salvo.");
+  }, p && el("button", {type: "button", className: "perigo", onclick: () => confirmar(`Tirar ${p.nome}?`, "Ele deixa de aparecer para novas vendas. As vendas já feitas continuam.", "Tirar pacote", async () => { await api("DELETE", `/pacotes/${q(p.id)}`); await salvo("Pacote tirado do cadastro."); })}, "Tirar")));
+}
+function cobranca() {
+  const pix = el("input", {value: salao.chave_pix, autocomplete: "off"}), liga = el("input", {type: "checkbox", checked: salao.lembrete_parcela}), dias = el("input", {type: "number", inputMode: "numeric", min: 1, max: 15, value: salao.dias_lembrete_parcela});
+  abrir("Lembrete de parcela", formulario([campo("Chave Pix do salão", pix, "Vai escrita no lembrete. Confira com atenção."), marca("Lembrar a cliente antes do vencimento", liga), campo("Dias antes", dias, "Parcela vencida não gera cobrança: você decide.")], "Salvar", async () => {
+    await api("PUT", "/cobranca", {chave_pix: pix.value, lembrete_parcela: liga.checked, dias_lembrete_parcela: Number(dias.value)}); await salvo("Lembrete salvo.");
+  }));
 }
 
 /* ---------- esperando ---------- */
@@ -318,6 +391,9 @@ async function telaCadastro() {
     el("h3", {}, "Horário de atendimento"), el("p", {}, resumo.map(r => [r, el("br")])), el("p", {}, el("button", {onclick: horarios}, "Mudar horários")),
     el("div", {className: "topo"}, el("h3", {}, "Perguntas frequentes"), el("button", {onclick: () => pergunta()}, "Nova pergunta")),
     salao.perguntas_frequentes.length ? el("ul", {className: "lista"}, salao.perguntas_frequentes.map(p => linha(p.tema, p.resposta, () => pergunta(p)))) : el("p", {className: "dica"}, "Nenhuma pergunta cadastrada."),
+    el("div", {className: "topo"}, el("h3", {}, "Pacotes"), el("button", {onclick: () => pacote()}, "Novo pacote")),
+    salao.pacotes.length ? el("ul", {className: "lista"}, salao.pacotes.map(p => linha(p.nome, `${p.sessoes} sessões · ${dinheiro(p.preco)}`, () => pacote(p)))) : el("p", {className: "dica"}, "Nenhum pacote cadastrado."),
+    el("p", {}, el("button", {onclick: cobranca}, salao.lembrete_parcela ? "Lembrete de parcela: ligado" : "Lembrete de parcela: desligado")),
     el("h3", {}, "Convites de retoque"), el("p", {className: "dica"}, "Veja quem foi convidada e quem marcou depois."), el("p", {}, el("button", {onclick: verConvites}, "Ver convites enviados")),
     el("h3", {}, "Acesso"), el("button", {className: "perigo", onclick: () => confirmar("Sair de todos os aparelhos?", "Todos os acessos ao painel param de valer, inclusive este.", "Sair de todos", async () => { await api("POST", "/sair-de-todos"); fechar(); telaEntrada("Pronto, você saiu de todos os aparelhos."); })}, "Sair de todos os aparelhos"));
 }
@@ -328,8 +404,7 @@ function servico(s) {
     max = el("input", {type: "number", inputMode: "numeric", min: 1, max: 10, value: s?.max_simultaneos ?? 1}), desc = el("textarea", {value: s?.descricao || ""}), obs = el("textarea", {value: s?.observacoes || ""}), sin = el("input", {value: (s?.sinonimos || []).join(", ")});
   abrir(s ? s.nome : "Novo serviço", formulario([campo("Nome", nome), el("div", {className: "dois"}, campo("Duração (min)", dur), campo("Clientes ao mesmo tempo", max)),
     campo("Preço (R$)", preco, "Deixe vazio para “sob consulta”."), marca("É um preço “a partir de”", partir), campo("Prazo do retoque (dias)", ret, "Quem autorizou recebe um convite 7 dias antes. Deixe vazio para não convidar."), campo("Descrição", desc, "O agente usa este texto para explicar o serviço."), campo("Observações", obs), campo("Outros nomes", sin, "Como as clientes chamam, separados por vírgula.")], "Salvar", async () => {
-    const texto = preco.value.replace(/[R$\s]/g, ""), p = texto ? Number(texto.includes(",") ? texto.replaceAll(".", "").replace(",", ".") : texto) : null;
-    if (Number.isNaN(p)) throw new Falha("Confira o preço.");
+    const p = lerValor(preco.value);
     const d = {nome: nome.value, duracao_min: Number(dur.value), max_simultaneos: Number(max.value), preco: p, preco_a_partir: partir.checked, retoque_dias: ret.value ? Number(ret.value) : null, descricao: desc.value, observacoes: obs.value, sinonimos: lista(sin.value)};
     await api(s ? "PUT" : "POST", s ? `/servicos/${q(s.id)}` : "/servicos", d); await salvo("Serviço salvo. O agente já usa os novos dados.");
   }, s && el("button", {type: "button", className: "perigo", onclick: async () => {
@@ -368,7 +443,7 @@ function pergunta(p) {
 }
 
 /* ---------- navegação ---------- */
-const TELAS = {agenda: telaAgenda, clientes: telaClientes, esperando: telaEsperando, cadastro: telaCadastro};
+const TELAS = {agenda: telaAgenda, clientes: telaClientes, vendas: telaVendas, esperando: telaEsperando, cadastro: telaCadastro};
 async function ir(nome) {
   const minha = ++vez, trocou = nome !== atual; atual = nome;
   document.querySelectorAll("nav button").forEach(b => b.dataset.tela === nome ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));

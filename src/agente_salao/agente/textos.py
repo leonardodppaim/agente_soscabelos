@@ -162,6 +162,10 @@ def extrair_periodo(texto: str) -> str | None:
     return None
 
 
+def reais(valor: float) -> str:
+    return "R$ " + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def data_por_extenso(d: date) -> str:
     return f"{NOMES_DIAS[d.weekday()]}, {d.day} de {NOMES_MESES[d.month - 1]}"
 

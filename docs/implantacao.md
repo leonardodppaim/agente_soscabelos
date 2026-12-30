@@ -54,6 +54,11 @@ Custo esperado: zero no Google (camada gratuita) e zero no WhatsApp enquanto usa
    - Categoria: **Marketing**; idioma: **Português (BR)**
    - Corpo: `Olá, {{1}}! Está chegando a hora do retoque de {{2}}. Quer marcar um horário? Responda SIM que eu mostro os horários livres. Para não receber mais convites, responda PARAR.`
    - Exemplos: `Maria`, `Coloração`
+9. Lembrete de parcela (spec 016). Crie:
+   - Nome: `lembrete_parcela`
+   - Categoria: **Utilidade**; idioma: **Português (BR)**
+   - Corpo: `Olá, {{1}}! Passando para lembrar com carinho: a parcela de {{2}} do pacote {{3}} vence em {{4}}. A chave Pix do salão é {{5}}. Se já pagou, pode desconsiderar.`
+   - Exemplos: `Maria`, `R$ 100,00`, `Cronograma capilar`, `sexta-feira, 8 de janeiro`, `pix@exemplo.com`
 
 ## 5. Implantar (15 min, no navegador)
 

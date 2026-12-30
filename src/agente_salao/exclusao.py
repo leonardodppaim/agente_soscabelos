@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from . import pacotes
 from .agente.textos import data_por_extenso
 from .whatsapp.meta import normalizar_celular_br
 
@@ -17,6 +18,11 @@ log = logging.getLogger(__name__)
 HISTORICO = timedelta(days=5 * 365)
 FUTURO = timedelta(days=2 * 365)
 PROCESSADAS = timedelta(days=30)
+
+
+def pendencias(agente: Agente, telefone: str = "") -> list[str]:
+    """O que a cliente ainda tem em aberto com o salão."""
+    return [p for v in pacotes.ativas(agente, telefone) for p in pacotes.pendencias(v)]
 
 
 def _apagar_dados(agente: Agente, telefone: str) -> None:
@@ -40,8 +46,12 @@ def apagar_antigos(agente: Agente, dias: int, maximo: int) -> int:
     ultimo: dict[str, datetime] = agente.repo.contatos()
     for e in eventos:
         ultimo[e.telefone] = max(e.fim, ultimo.get(e.telefone, e.fim))
+    for v in agente.repo.listar_registros(pacotes.COLECAO):
+        tel, mexida = v["cliente"], datetime.fromisoformat(v["mexida_em"])
+        ultimo[tel] = max(mexida, ultimo.get(tel, mexida))
     dono = agente.config.telefone_dono
-    vencidos = [tel for tel, quando in ultimo.items() if quando < limite and tel != dono]
+    ficam = {dono} | {v["cliente"] for v in pacotes.ativas(agente)}
+    vencidos = [tel for tel, quando in ultimo.items() if quando < limite and tel not in ficam]
     agente.repo.limpar_processadas(agora - PROCESSADAS)
     agente.repo.limpar_acessos(agora)
     if len(vencidos) > maximo:
@@ -98,8 +108,10 @@ def apagar_a_pedido(agente: Agente, pedido: str) -> str:
         )
     nome = agente.repo.obter_nome_cliente(tel) or (eventos[-1].nome_cliente if eventos else "")
     if not m[2]:
+        em_aberto = pendencias(agente, tel)
+        aviso = f"Atenção: ela ainda tem {', '.join(em_aberto)}. " if em_aberto else ""
         return (
-            f"Apagar todos os dados de {nome or 'cliente sem nome'} ({tel})? Não dá para "
+            f"{aviso}Apagar todos os dados de {nome or 'cliente sem nome'} ({tel})? Não dá para "
             f"desfazer. Para confirmar, responda: #apagar {tel} SIM"
         )
     apagar_cliente(agente, tel)
