@@ -1,6 +1,6 @@
 # Spec: Lembrete de retoque
 
-- Status: Em revisão (aguardando aprovação do Léo)
+- Status: Aprovada pelo Léo em 2026-12-30
 - Prioridade: Versão completa, etapa 3
 - Depende de: Painel do salão, Agente de conversa, Conversa humanizada
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -71,4 +71,4 @@ Cliente, Serviço (ganha o prazo de retoque), Agendamento, Convite (ver [domíni
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
 - [x] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo Léo
+- [x] Aprovada pelo Léo

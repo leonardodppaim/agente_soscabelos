@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from .agente.agente import Agente
 from .agente.interpretador import GeminiInterpretador, Interpretador, InterpretadorRegras
 from .armazenamento import Repositorio, criar_repositorio
+from .avisos import rodar_avisos
 from .calendario import criar_calendario
 from .configuracao import ler_configuracao
 from .configuracoes import Configuracoes, obter_configuracoes
@@ -143,6 +144,12 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
         d = checar_tarefa(x_tarefa_token)
         with d.atendente.trava:
             return {"enviados": enviar_lembretes(d.agente, d.cfg.whatsapp_modelo_lembrete)}
+
+    @app.post("/tarefas/avisos")
+    def avisos(x_tarefa_token: str | None = Header(default=None)) -> dict[str, int]:
+        d = checar_tarefa(x_tarefa_token)
+        with d.atendente.trava:
+            return rodar_avisos(d.agente, d.cfg)
 
     @app.post("/tarefas/limpeza")
     def limpeza(x_tarefa_token: str | None = Header(default=None)) -> dict[str, int]:

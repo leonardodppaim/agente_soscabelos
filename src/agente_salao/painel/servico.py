@@ -10,9 +10,11 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..agente.agente import JANELA_24H, fmt_quando, trava_agenda
+from .. import retoque
+from ..agente.agente import fmt_quando, trava_agenda
 from ..agente.textos import normalizar
 from ..atendimento import devolver_ao_agente
+from ..avisos import avisar_cliente
 from ..disponibilidade import cabe, horarios_livres, janela_do_dia, ocupacoes_de
 from ..dominio import (
     DIAS,
@@ -52,6 +54,7 @@ class DadosServico(_Texto):
     observacoes: str = Field(default="", max_length=500)
     sinonimos: list[str] = Field(default=[], max_length=30)
     max_simultaneos: int = Field(default=1, ge=1, le=10)
+    retoque_dias: int | None = Field(default=None, ge=10, le=365)
 
 
 class DadosPergunta(_Texto):
@@ -135,6 +138,8 @@ class Painel:
             "confirmado": e.status == "confirmado_cliente",
             # Só o que o agente ou o painel criou, ainda por vir e com cliente
             "editavel": e.criado_pelo_agente and bool(e.telefone) and e.fim > self._agora(),
+            "passado": e.criado_pelo_agente and bool(e.telefone) and e.fim <= self._agora(),
+            "faltou": e.status == "faltou",
         }
 
     def agenda(self, dia: date) -> list[dict[str, Any]]:
@@ -186,6 +191,7 @@ class Painel:
             novo = NovoAgendamento(inicio, fim, tel, dados.nome, servico)
             ag = self._ler_agenda(lambda: self.agente.cal.criar(novo))
         self.agente.repo.salvar_nome_cliente(tel, dados.nome)
+        retoque.registrar_marcacao(self.agente, tel)
         self._registrar("marcou", evento=ag.id_evento, cliente=tel, inicio=inicio.isoformat())
         return self._evento(ag)
 
@@ -224,22 +230,42 @@ class Painel:
         quando = fmt_quando(ag.inicio.astimezone(self.config.tz))
         return {"avisada": self._avisar(ag, f"de {quando} foi cancelado") if avisar else None}
 
+    def marcar_falta(self, id_evento: str, faltou: bool) -> None:
+        ag = self._ler_agenda(lambda: self.agente.cal.obter(id_evento))
+        if not ag or not self._evento(ag)["passado"]:
+            raise ErroPainel("Só dá para marcar falta em um horário que já passou.")
+        status = "faltou" if faltou else "confirmado"
+        self._ler_agenda(lambda: self.agente.cal.atualizar(id_evento, {"status": status}))
+        self._registrar("falta", evento=id_evento, cliente=ag.telefone, faltou=faltou)
+
+    def convites(self) -> list[dict[str, Any]]:
+        nomes = {c["telefone"]: c["nome"] for c in self.agente.repo.listar_clientes()}
+        lista = sorted(
+            self.agente.repo.listar_registros(retoque.COLECAO), key=lambda c: c["em"], reverse=True
+        )
+        return [
+            {
+                "cliente": nomes.get(c["cliente"]) or "",
+                "telefone": c["cliente"],
+                "em": c["em"],
+                "servicos": [s.nome for i in c["servicos"] if (s := self.config.servico(i))],
+                "marcou_em": c["marcou_em"],
+            }
+            for c in lista[:100]
+        ]
+
     def _avisar(self, ag: Agendamento, situacao: str) -> bool:
-        """Fora das 24 horas da última mensagem da cliente, a Meta só aceita modelos."""
         servico = self.config.servico(ag.servico_id)
         nome, do = ag.nome_cliente or "cliente", servico.nome if servico else "atendimento"
-        ultima = self.agente.repo.obter_ultima_mensagem(ag.telefone)
         try:
-            if ultima and self._agora() - datetime.fromisoformat(ultima) < JANELA_24H:
-                self.agente.canal.enviar_texto(
-                    ag.telefone,
-                    f"Olá, {nome}! Seu horário de {do} no {self.config.nome} {situacao}. "
-                    "Se precisar de algo, é só responder por aqui.",
-                )
-            else:
-                self.agente.canal.enviar_modelo(
-                    ag.telefone, self.modelo_cliente, [nome, do, situacao]
-                )
+            avisar_cliente(
+                self.agente,
+                ag.telefone,
+                f"Olá, {nome}! Seu horário de {do} no {self.config.nome} {situacao}. "
+                "Se precisar de algo, é só responder por aqui.",
+                self.modelo_cliente,
+                [nome, do, situacao],
+            )
         except Exception:  # noqa: BLE001 - a agenda já mudou: o dono precisa saber que não avisou
             log.exception("Painel: falha ao avisar a cliente")
             return False

@@ -6,7 +6,7 @@ from html import escape
 
 from .dominio import ConfiguracaoSalao
 
-ATUALIZADA_EM = "29 de dezembro de 2026"
+ATUALIZADA_EM = "30 de dezembro de 2026"
 
 
 def pagina_privacidade(config: ConfiguracaoSalao) -> str:
@@ -42,18 +42,23 @@ para o WhatsApp do salão.</p>
 <li>Número de telefone e nome do seu perfil no WhatsApp;</li>
 <li>O nome que você informar ao assistente na primeira marcação, guardado para as próximas;</li>
 <li>As mensagens que você envia ao assistente, incluindo áudios, fotos e outros arquivos;</li>
-<li>Sua resposta, quando o salão perguntar se você aceita receber convites;</li>
+<li>Sua resposta, quando o salão perguntar se você aceita receber convites,
+e os convites enviados;</li>
 <li>Seus agendamentos: serviço, data, horário e situação (marcado, remarcado, cancelado).</li>
 </ul>
 
 <h2>Para que usamos</h2>
 <p>Somente para marcar, remarcar, cancelar e consultar seus horários, enviar a confirmação
 e o lembrete do atendimento e permitir que o responsável pelo salão atenda você quando for
-preciso. Não usamos seus dados para propaganda e não os vendemos.</p>
+preciso. Não vendemos seus dados.</p>
+<p><strong>Convites de retoque:</strong> se você autorizar, o salão também avisa quando estiver
+perto da hora de voltar. Sem a sua autorização, nenhum convite é enviado. Para parar de receber,
+responda <strong>PARAR</strong> a qualquer momento. Não enviamos outras propagandas.</p>
 
 <h2>Base legal</h2>
 <p>Execução de contrato e de procedimentos preliminares a pedido do titular (art. 7º, V, da
-LGPD): os dados são necessários para prestar o serviço que você agenda.</p>
+LGPD): os dados são necessários para prestar o serviço que você agenda. Os convites de
+retoque dependem do seu consentimento (art. 7º, I).</p>
 
 <h2>Com quem os dados são compartilhados</h2>
 <ul>

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ..dominio import ConfiguracaoSalao, Conversa, Lote
+from . import COLECOES_DA_CLIENTE
 
 
 def juntar(atual: Lote | None, novo: Lote, vencido_antes_de: str) -> tuple[Lote, bool]:
@@ -25,6 +26,7 @@ class RepositorioMemoria:
         self.configuracao: ConfiguracaoSalao | None = None
         self.processadas: dict[str, datetime] = {}
         self.convites: dict[str, dict[str, Any]] = {}
+        self.registros: dict[str, dict[str, dict[str, Any]]] = {}
         self.acessos: dict[str, tuple[str, datetime]] = {}
         self.clientes_em: dict[str, datetime] = {}
         self.pendentes: dict[str, dict[str, str]] = {}
@@ -111,7 +113,8 @@ class RepositorioMemoria:
 
     def contatos(self) -> dict[str, datetime]:
         agora = datetime.now(UTC)
-        vistos = {tel: self.clientes_em.get(tel, agora) for tel in self.clientes}
+        telefones = [*self.clientes, *self.convites]
+        vistos = {tel: self.clientes_em.get(tel, agora) for tel in telefones}
         for tel, d in self.conversas.items():
             em = d.get("atualizada_em")
             quando = datetime.fromisoformat(em) if em else agora
@@ -126,6 +129,9 @@ class RepositorioMemoria:
         for colecao in (self.lotes, self.pendentes):
             for i in [i for i, d in colecao.items() if d["contato"] == telefone]:
                 del colecao[i]
+        for nome in COLECOES_DA_CLIENTE:
+            for r in self.listar_registros(nome, telefone):
+                self.remover_registro(nome, r["id"])
         for d in self.conversas.values():
             if d.get("procuracao_telefone") == telefone:
                 d["procuracao_telefone"] = d["procuracao_nome"] = None
@@ -164,16 +170,34 @@ class RepositorioMemoria:
         self.acessos = {c: a for c, a in self.acessos.items() if a[1] > agora}
 
     def listar_clientes(self) -> list[dict[str, Any]]:
-        return [c for tel in self.clientes if (c := self.obter_cliente(tel))]
+        telefones = dict.fromkeys([*self.clientes, *self.convites])
+        return [c for tel in telefones if (c := self.obter_cliente(tel))]
 
     def obter_cliente(self, telefone: str) -> dict[str, Any] | None:
-        if telefone not in self.clientes:
+        if telefone not in self.clientes and telefone not in self.convites:
             return None
-        escolha = self.convites.get(telefone, {"convites": None, "convites_em": None})
-        return {"telefone": telefone, "nome": self.clientes[telefone], **escolha}
+        escolha = self.convites.get(telefone, {})
+        campos = {c: escolha.get(c) for c in ("convites", "convites_em", "convites_perguntado_em")}
+        return {"telefone": telefone, "nome": self.clientes.get(telefone, ""), **campos}
 
     def salvar_convites(self, telefone: str, aceita: bool | None, em: str) -> None:
-        self.convites[telefone] = {"convites": aceita, "convites_em": em}
+        self.convites.setdefault(telefone, {}).update(convites=aceita, convites_em=em)
+
+    def marcar_convites_perguntado(self, telefone: str, em: str) -> None:
+        self.convites.setdefault(telefone, {}).update(convites_perguntado_em=em)
+
+    def guardar_registro(self, colecao: str, id_registro: str, dados: dict[str, Any]) -> None:
+        self.registros.setdefault(colecao, {})[id_registro] = deepcopy(dados)
+
+    def obter_registro(self, colecao: str, id_registro: str) -> dict[str, Any] | None:
+        return deepcopy(self.registros.get(colecao, {}).get(id_registro))
+
+    def listar_registros(self, colecao: str, cliente: str = "") -> list[dict[str, Any]]:
+        todos = deepcopy(list(self.registros.get(colecao, {}).values()))
+        return [r for r in todos if not cliente or r["cliente"] == cliente]
+
+    def remover_registro(self, colecao: str, id_registro: str) -> None:
+        self.registros.get(colecao, {}).pop(id_registro, None)
 
     def conversas_com_humano(self) -> list[Conversa]:
         return [Conversa.de_dict(d) for d in self.conversas.values() if d["estado"] == "com_humano"]

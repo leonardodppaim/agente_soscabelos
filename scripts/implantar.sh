@@ -121,6 +121,8 @@ criar_rotina() {  # nome horario
 echo "==> Rotinas: lembretes (de hora em hora) e limpeza de dados antigos (de madrugada)"
 criar_rotina lembretes "0 * * * *"
 criar_rotina limpeza "17 3 * * *"
+# Convites de retoque e outros avisos. O Cloud Scheduler tem 3 rotinas grátis por conta.
+criar_rotina avisos "10 9-18 * * *"
 
 echo
 echo "Pronto! Agora, no painel da Meta (WhatsApp > Configuração > Webhook):"

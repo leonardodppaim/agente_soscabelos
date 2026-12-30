@@ -1,6 +1,6 @@
 # Spec: Pacotes, sessões e parcelas
 
-- Status: Em revisão (aguardando aprovação do Léo)
+- Status: Aprovada pelo Léo em 2026-12-30
 - Prioridade: Versão completa, etapa 4
 - Depende de: Painel do salão, Atendimento humano, Exclusão de dados
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -69,4 +69,4 @@ Cliente, Agendamento, Pacote, Venda de pacote, Parcela (ver [domínio](../../doc
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
 - [x] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo Léo
+- [x] Aprovada pelo Léo

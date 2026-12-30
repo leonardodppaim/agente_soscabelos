@@ -1,6 +1,6 @@
 # Spec: Produtos e encomendas
 
-- Status: Em revisão (aguardando aprovação do Léo)
+- Status: Aprovada pelo Léo em 2026-12-30
 - Prioridade: Versão completa, etapa 5
 - Depende de: Painel do salão, Agente de conversa, Atendimento humano
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -70,4 +70,4 @@ Cliente, Produto, Encomenda (ver [domínio](../../docs/sdd/03-dominio.md))
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
 - [x] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo Léo
+- [x] Aprovada pelo Léo
