@@ -44,7 +44,7 @@ EXPIRA_HUMANO = timedelta(hours=12)
 JANELA_24H = timedelta(hours=23, minutes=50)  # com folga para o envio
 MAX_OPCOES = 3
 DIAS_BUSCA = 14
-_trava_agenda = threading.Lock()
+trava_agenda = threading.Lock()
 
 # Tipos de mensagem do WhatsApp que não são texto (spec 003)
 NOMES_MIDIA = {
@@ -61,6 +61,7 @@ IGNORADOS = ("reaction", "sticker")  # reações e figurinhas não pedem respost
 
 AJUDA_DONO = (
     "Comandos do dono:\n"
+    "#painel — link para abrir o painel do salão\n"
     "#agenda — horários de hoje e amanhã\n"
     "#assumir <telefone> — você assume a conversa\n"
     "#devolver <telefone> — devolve a conversa ao agente\n"
@@ -148,6 +149,7 @@ class Agente:
         transcritor: Transcritor | None = None,
         confianca_minima: float = 0.6,
         modelo_aviso: str = "",
+        url_painel: str = "",
     ) -> None:
         self.config = config
         self.cal = calendario
@@ -157,6 +159,7 @@ class Agente:
         self.relogio = relogio
         self.transcritor = transcritor or TranscritorDesligado()
         self.confianca_minima = confianca_minima
+        self.url_painel = url_painel  # vazio: sem painel (simulador e testes)
         self.modelo_aviso = modelo_aviso  # vazio: avisos ao dono sempre em texto
 
     # ------------------------------------------------------------------ entrada
@@ -475,6 +478,7 @@ class Agente:
         conversa.midias = []
         conversa.estado = "com_humano"
         conversa.motivo_humano = motivo
+        conversa.humano_desde = self.relogio.agora().isoformat()
         self._salvar(conversa)
         self.repo.registrar_auditoria(
             "passou_para_humano", {"contato": conversa.contato, "motivo": motivo}
@@ -873,6 +877,15 @@ class Agente:
             t.dizer(f"Pronto, cancelei o horário{quando}. Se quiser marcar outro, é só chamar 😊")
             c.reiniciar()
             return
+        if (
+            c.acao in ("lembrete", "remarcar")
+            and c.alvo_evento
+            and not self.cal.obter(c.alvo_evento)
+        ):
+            # O dono cancelou pelo painel ou pelo Google enquanto a cliente respondia.
+            c.reiniciar()
+            t.dizer("Esse horário não está mais na agenda. Quer marcar outro?")
+            return
         if c.acao == "lembrete" and c.alvo_evento:
             self.cal.atualizar(c.alvo_evento, {"status": "confirmado_cliente"})
             t.dizer(f"Obrigado por confirmar! {random.choice(TE_ESPERAMOS)}")
@@ -889,7 +902,7 @@ class Agente:
             return
         inicio = datetime.fromisoformat(c.escolhido)
         fim = inicio + timedelta(minutes=servico.duracao_min)
-        with _trava_agenda:
+        with trava_agenda:
             sobrepostos = self.cal.sobrepostos(inicio, fim)
             ocupacoes = ocupacoes_de(self.config, sobrepostos)
             feito = self._ja_marcado(t, sobrepostos, inicio) if t.retomada else None

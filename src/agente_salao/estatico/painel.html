@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Painel do salão</title>
+<style nonce="__NONCE__">
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#150a0e);--ink:light-dark(#1d1216,#f5e9ee);--suave:light-dark(#6b5560,#c7aab6);
+--vinho:#7a1f3d;--rosa:light-dark(#f9ecf0,#26121a);--rosa2:light-dark(#efd0da,#3a1a26);
+--linha:light-dark(#ead3db,#3b2029);--campo:light-dark(#a58692,#8a6473);--forte:light-dark(#7a1f3d,#f2a9c0);--erro:light-dark(#b3261e,#ffb4ab)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--linha);border-radius:12px;background:var(--bg);padding:9px 14px;font-weight:600}
+button:disabled{opacity:.55;cursor:progress}
+:focus-visible{outline:3px solid var(--forte);outline-offset:2px}
+.pri{background:var(--vinho);border-color:var(--vinho);color:#fff}
+.perigo{color:var(--erro)}
+h1,h2,h3,p{margin:0}
+h1{font-size:19px}h2{font-size:24px}h3{font-size:17px;margin:24px 0 8px}
+header{position:sticky;top:0;z-index:2;background:var(--vinho);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top))}
+header h1,main{max-width:720px;margin-inline:auto}
+main{padding:18px 16px}
+.topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dias{display:grid;grid-template-columns:48px 1fr 48px;gap:8px;margin-bottom:14px}
+.dias input{text-align:center}
+.lista{list-style:none;margin:0;padding:0;border-top:1px solid var(--linha)}
+.lista li{border-bottom:1px solid var(--linha)}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;align-items:center;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:12px 2px;font-weight:400}
+div.item{min-height:44px}
+.item time{font-weight:700;font-variant-numeric:tabular-nums}
+.item b,.item small{display:block;overflow-wrap:anywhere}
+.item .meio{grid-column:2}
+.item.sem{grid-template-columns:1fr auto}.item.sem .meio{grid-column:1}
+small,.dica{color:var(--suave);font-size:14px}
+.tag{font-size:13px;background:var(--rosa2);border-radius:99px;padding:2px 9px;font-weight:600;white-space:nowrap}
+.vazio{padding:28px 0;color:var(--suave);text-align:center}
+.erro{color:var(--erro);font-weight:600}
+.faixa{background:var(--rosa);border-radius:12px;padding:14px;margin-bottom:14px}
+form{display:grid;gap:14px}
+label{display:grid;gap:5px;font-weight:600}
+label small,fieldset small{font-weight:400}
+input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;min-height:46px;border:1px solid var(--campo);border-radius:10px;background:var(--bg);padding:9px 12px;font-weight:400}
+textarea{min-height:88px;resize:vertical}
+input[type=checkbox],input[type=radio]{width:22px;height:22px;accent-color:var(--vinho);margin:0;flex:none}
+.linha{display:flex;align-items:center;gap:10px;min-height:44px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bottom:4px}
+.horas{display:flex;flex-wrap:wrap;gap:6px}
+.horas button{padding:8px 12px;font-variant-numeric:tabular-nums}
+.horas button[aria-pressed=true]{background:var(--vinho);border-color:var(--vinho);color:#fff}
+.dia{border-top:1px solid var(--linha);padding:10px 0}
+.dia .par{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:6px}
+.acoes{display:flex;flex-wrap:wrap;gap:8px}
+.acoes .pri{flex:1}
+dialog{border:0;padding:0;width:min(560px,100%);max-width:100%;max-height:92dvh;background:var(--bg);color:var(--ink);border-radius:18px;overflow:auto}
+dialog::backdrop{background:#0009}
+.dlg{padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.dlg .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+@media(max-width:600px){dialog{margin:auto 0 0;border-radius:18px 18px 0 0}}
+nav{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--linha);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:720px;margin:auto}
+nav button{border:0;font-size:14px;padding:10px 0;white-space:nowrap;min-height:52px;position:relative;background:none}
+nav button[aria-current=page]{background:var(--rosa2)}
+#qtd{display:inline-block;min-width:20px;border-radius:99px;background:var(--vinho);color:#fff;font-size:12px;padding:1px 5px;position:absolute;top:2px;right:2px}
+#aviso{position:fixed;inset:auto 16px calc(84px + env(safe-area-inset-bottom));z-index:9;margin:auto;max-width:480px;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;border:0;width:fit-content}
+</style>
+</head>
+<body>
+<header><h1 id="salao">Painel do salão</h1></header>
+<main id="tela" tabindex="-1"><p class="vazio">Carregando…</p></main>
+<nav id="menu" aria-label="Seções" hidden><div>
+<button data-tela="agenda">Agenda</button>
+<button data-tela="clientes">Clientes</button>
+<button data-tela="esperando">Esperando<span id="qtd" hidden></span></button>
+<button data-tela="cadastro">Salão</button>
+</div></nav>
+<dialog id="dlg" aria-labelledby="dlg-titulo"></dialog>
+<div id="aviso" role="status" popover="manual"></div>
+<script nonce="__NONCE__">
+"use strict";
+const $ = s => document.querySelector(s);
+const tela = $("#tela"), dlg = $("#dlg");
+const DIAS = [["segunda","Segunda"],["terca","Terça"],["quarta","Quarta"],["quinta","Quinta"],["sexta","Sexta"],["sabado","Sábado"],["domingo","Domingo"]];
+let salao = null, dia = "", busca = "", atual = "agenda", vez = 0;
+
+// Textos entram sempre por textContent: nada que venha de fora vira HTML.
+function el(tag, props = {}, ...filhos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "list") e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  e.append(...filhos.flat(Infinity).filter(f => f !== null && f !== undefined && f !== false));
+  return e;
+}
+class Falha extends Error {}
+async function api(metodo, rota, corpo) {
+  let r;
+  try {
+    r = await fetch("/painel/api" + rota, {
+      method: metodo, credentials: "same-origin",
+      headers: {"X-Painel": "1", ...(corpo ? {"Content-Type": "application/json"} : {})},
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+  } catch { throw new Falha("Sem conexão. Confira a internet e tente de novo."); }
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && rota !== "/entrar") { fechar(); telaEntrada("Seu acesso terminou."); throw new Falha("Entre de novo no painel."); }
+  if (!r.ok) throw new Falha(typeof d.detail === "string" ? d.detail : "Algo deu errado. Tente de novo.");
+  return d;
+}
+let relogioAviso;
+function avisar(texto) {
+  const a = $("#aviso");
+  if (a.matches(":popover-open")) a.hidePopover();
+  a.textContent = texto; a.showPopover();
+  clearTimeout(relogioAviso); relogioAviso = setTimeout(() => a.hidePopover(), 5000);
+}
+const q = encodeURIComponent;
+const hora = iso => iso.slice(11, 16);
+const dataLonga = iso => new Date(iso.slice(0, 10) + "T12:00").toLocaleDateString("pt-BR", {weekday: "long", day: "numeric", month: "long"});
+const dataCurta = iso => new Date(iso.slice(0, 10) + "T12:00").toLocaleDateString("pt-BR");
+const fone = t => /^55\d{10,11}$/.test(t) ? `(${t.slice(2, 4)}) ${t.slice(4, -4)}-${t.slice(-4)}` : t;
+const reais = s => s.preco === null ? "sob consulta" : (s.preco_a_partir ? "a partir de " : "") + s.preco.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+const somarDias = (iso, n) => { const d = new Date(iso + "T12:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function espera(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `há ${h} h` : `há ${Math.round(h / 24)} dias`;
+}
+
+/* ---------- janelas ---------- */
+const fechar = () => { if (dlg.open) dlg.close(); };
+function abrir(titulo, ...conteudo) {
+  dlg.replaceChildren(el("div", {className: "dlg"},
+    el("div", {className: "cab"}, el("h2", {id: "dlg-titulo", tabIndex: -1}, titulo), el("button", {type: "button", onclick: fechar}, "Fechar")),
+    ...conteudo));
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0; $("#dlg-titulo").focus();
+}
+function formulario(campos, rotulo, enviar, ...extras) {
+  const erro = el("p", {className: "erro", role: "alert"}), botao = el("button", {className: "pri"}, rotulo);
+  const f = el("form", {noValidate: true}, campos, erro, el("div", {className: "acoes"}, botao, extras));
+  f.addEventListener("submit", async ev => {
+    ev.preventDefault(); erro.textContent = ""; botao.disabled = true;
+    try { await enviar(); } catch (e) { erro.textContent = e.message; erro.scrollIntoView({block: "nearest"}); }
+    botao.disabled = false;
+  });
+  return f;
+}
+function confirmar(titulo, texto, rotulo, acao, ...campos) {
+  abrir(titulo, el("p", {}, texto), formulario(campos, rotulo, acao));
+}
+const campo = (rotulo, entrada, dica) => el("label", {}, rotulo, entrada, dica && el("small", {}, dica));
+const marca = (rotulo, entrada) => el("label", {className: "linha"}, entrada, rotulo);
+const lista = v => v.split(",").map(s => s.trim()).filter(Boolean);
+
+/* ---------- entrada ---------- */
+function telaEntrada(motivo) {
+  $("#menu").hidden = true;
+  tela.replaceChildren(el("h2", {}, "Entrar no painel"), el("p", {className: "vazio"}, (motivo ? motivo + " " : "") + "Mande #painel do seu WhatsApp para o número do salão. O agente responde com um link novo."));
+}
+function telaConfirmar(codigo) {
+  const erro = el("p", {className: "erro", role: "alert"});
+  tela.replaceChildren(el("h2", {}, "Entrar no painel"), el("p", {className: "vazio"}, "Este aparelho fica conectado por 30 dias. Entre só no seu celular ou computador."),
+    el("button", {className: "pri", onclick: async ev => {
+      ev.target.disabled = true;
+      try { await api("POST", "/entrar", {codigo}); await iniciar(); }
+      catch (e) { telaEntrada(e.message); }
+    }}, "Entrar neste aparelho"), erro);
+}
+
+/* ---------- agenda ---------- */
+async function telaAgenda(minha) {
+  const eventos = el("div", {}, el("p", {className: "vazio"}, "Carregando…"));
+  const data = el("input", {type: "date", value: dia, "aria-label": "Dia", onchange: e => { if (e.target.value) { dia = e.target.value; ir("agenda"); } }});
+  const mover = n => () => { dia = somarDias(dia, n); ir("agenda"); };
+  tela.replaceChildren(
+    el("div", {className: "topo"}, el("h2", {}, dia === salao.hoje ? "Hoje" : dataLonga(dia)), el("button", {className: "pri", onclick: () => marcar()}, "Marcar horário")),
+    el("div", {className: "dias"}, el("button", {"aria-label": "Dia anterior", onclick: mover(-1)}, "‹"), data, el("button", {"aria-label": "Próximo dia", onclick: mover(1)}, "›")),
+    dia !== salao.hoje && el("p", {}, el("button", {onclick: () => { dia = salao.hoje; ir("agenda"); }}, "Voltar para hoje")) || "", eventos);
+  const d = await api("GET", `/agenda?dia=${dia}`);
+  if (minha !== vez) return;
+  eventos.replaceChildren(d.length ? el("ul", {className: "lista"}, d.map(e => el("li", {}, linhaEvento(e)))) : el("p", {className: "vazio"}, "Nenhum horário neste dia."));
+}
+function linhaEvento(e, comData) {
+  const inteiro = hora(e.inicio) === hora(e.fim) && e.inicio !== e.fim;
+  const partes = [el("time", {}, comData ? dataCurta(e.inicio) : inteiro ? "Dia todo" : hora(e.inicio)),
+    el("span", {className: "meio"}, el("b", {}, comData ? e.servico_nome || e.titulo : e.cliente || e.titulo), el("small", {}, [comData ? "" : e.servico_nome, inteiro ? "" : `${hora(e.inicio)} às ${hora(e.fim)}`, e.telefone ? "" : "criado no Google"].filter(Boolean).join(" · "))),
+    e.confirmado ? el("span", {className: "tag"}, "Confirmou") : ""];
+  return e.editavel ? el("button", {className: "item", onclick: () => verEvento(e)}, partes) : el("div", {className: "item"}, partes);
+}
+function verEvento(e) {
+  abrir(e.cliente || e.titulo, el("p", {}, `${e.servico_nome || e.titulo}, ${dataLonga(e.inicio)}, das ${hora(e.inicio)} às ${hora(e.fim)}`), el("p", {className: "dica"}, fone(e.telefone)),
+    el("div", {className: "acoes"}, el("button", {className: "pri", onclick: () => remarcar(e)}, "Remarcar"), el("button", {className: "perigo", onclick: () => cancelar(e)}, "Cancelar horário")));
+}
+function resultado(texto, avisada) {
+  fechar(); ir(atual);
+  avisar(texto + (avisada === true ? " Aviso enviado à cliente." : avisada === false ? " Não consegui avisar a cliente: fale com ela." : ""));
+}
+function escolherHora(servico, diaInicial, ignorar) {
+  const data = el("input", {type: "date", value: diaInicial, min: salao.hoje}), h = el("input", {type: "time"});
+  const horas = el("div", {className: "horas"}); let pedido = 0;
+  const pintar = () => horas.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.textContent === h.value));
+  async function buscar() {
+    const meu = ++pedido; horas.replaceChildren();
+    if (!servico() || !data.value) return;
+    try {
+      const l = await api("GET", `/livres?servico=${q(servico())}&dia=${data.value}&ignorar=${q(ignorar || "")}`);
+      if (meu !== pedido) return;
+      horas.replaceChildren(...(l.length ? l.map(x => el("button", {type: "button", onclick: () => { h.value = x; pintar(); }}, x)) : [el("small", {}, "Nenhum horário livre dentro do expediente.")]));
+      pintar();
+    } catch (e) { if (meu === pedido) horas.replaceChildren(el("small", {className: "erro"}, e.message)); }
+  }
+  data.addEventListener("change", buscar); h.addEventListener("input", pintar); buscar();
+  return {buscar, data, campos: [campo("Dia", data), el("fieldset", {}, el("legend", {}, "Horários livres"), horas), campo("Horário", h, "Você também pode digitar um horário fora do expediente.")],
+    valor() { if (!data.value || !h.value) throw new Falha("Escolha o dia e o horário."); return `${data.value}T${h.value}`; }};
+}
+function marcar(c) {
+  const nome = el("input", {value: c?.nome || "", autocomplete: "off"}), tel = el("input", {type: "tel", value: c ? fone(c.telefone) : "", autocomplete: "off", readOnly: !!c});
+  const servico = el("select", {}, salao.servicos.map(s => el("option", {value: s.id}, `${s.nome} (${s.duracao_min} min)`)));
+  const quando = escolherHora(() => servico.value, dia < salao.hoje ? salao.hoje : dia);
+  servico.addEventListener("change", quando.buscar);
+  abrir("Marcar horário", formulario([campo("Telefone da cliente", tel, "Com DDD"), campo("Nome", nome), campo("Serviço", servico), ...quando.campos], "Marcar", async () => {
+    const e = await api("POST", "/agendamentos", {telefone: c?.telefone || tel.value, nome: nome.value, servico: servico.value, inicio: quando.valor()});
+    dia = e.inicio.slice(0, 10); resultado(`Marcado para ${dataLonga(e.inicio)}, às ${hora(e.inicio)}.`);
+  }));
+  if (!c) tel.addEventListener("change", async () => {
+    const d = tel.value.replace(/\D/g, ""); if (nome.value || d.length < 10) return;
+    try { const [a] = await api("GET", `/clientes?busca=${d}`); if (a && !nome.value) nome.value = a.nome; } catch { /* só um atalho */ }
+  });
+}
+function remarcar(e) {
+  const quando = escolherHora(() => e.servico, e.inicio.slice(0, 10), e.id), av = el("input", {type: "checkbox", checked: true});
+  abrir("Remarcar", el("p", {}, `${e.cliente}: hoje está em ${dataLonga(e.inicio)}, às ${hora(e.inicio)}.`),
+    formulario([...quando.campos, marca("Avisar a cliente pelo WhatsApp", av)], "Remarcar", async () => {
+      const r = await api("PUT", `/agendamentos/${q(e.id)}`, {inicio: quando.valor(), avisar: av.checked});
+      resultado(`Remarcado para ${dataLonga(r.inicio)}, às ${hora(r.inicio)}.`, r.avisada);
+    }));
+}
+function cancelar(e) {
+  const av = el("input", {type: "checkbox", checked: true});
+  confirmar("Cancelar horário?", `${e.cliente}, ${dataLonga(e.inicio)}, às ${hora(e.inicio)}. O horário sai da agenda do Google.`, "Cancelar horário", async () => {
+    const r = await api("DELETE", `/agendamentos/${q(e.id)}?avisar=${av.checked}`); resultado("Horário cancelado.", r.avisada);
+  }, marca("Avisar a cliente pelo WhatsApp", av));
+}
+
+/* ---------- clientes ---------- */
+async function telaClientes(minha) {
+  const l = el("div", {}, el("p", {className: "vazio"}, "Carregando…")); let t, pedido = 0;
+  async function carregar() {
+    const meu = ++pedido, d = await api("GET", `/clientes?busca=${q(busca)}`);
+    if (minha !== vez || meu !== pedido) return;
+    l.replaceChildren(d.length ? el("ul", {className: "lista"}, d.map(c => el("li", {}, el("button", {className: "item sem", onclick: () => verCliente(c.telefone)},
+      el("span", {className: "meio"}, el("b", {}, c.nome || "Sem nome"), el("small", {}, fone(c.telefone))), c.convites ? el("span", {className: "tag"}, "Aceita convites") : "")))) :
+      el("p", {className: "vazio"}, busca ? "Nenhuma cliente encontrada." : "As clientes aparecem aqui quando marcam o primeiro horário."));
+  }
+  const campoBusca = el("input", {type: "search", value: busca, placeholder: "Nome ou telefone", "aria-label": "Buscar cliente", oninput: e => { busca = e.target.value; clearTimeout(t); t = setTimeout(() => carregar().catch(x => avisar(x.message)), 300); }});
+  tela.replaceChildren(el("div", {className: "topo"}, el("h2", {}, "Clientes"), el("button", {className: "pri", onclick: novaCliente}, "Nova cliente")), campoBusca, l);
+  await carregar();
+}
+function escolhaConvites(valor) {
+  const op = [["sim", "Aceita", true], ["nao", "Não aceita", false], ["nada", "Ainda não perguntei", null]].map(([id, rotulo, v]) => [el("input", {type: "radio", name: "convites", value: id, checked: (valor ?? null) === v}), rotulo, v]);
+  return {campo: el("fieldset", {}, el("legend", {}, "Receber convites do salão"), el("small", {}, "Registre só o que a cliente respondeu."), op.map(([i, r]) => marca(r, i))), valor: () => op.find(([i]) => i.checked)[2]};
+}
+function novaCliente() {
+  const nome = el("input", {autocomplete: "off"}), tel = el("input", {type: "tel", autocomplete: "off"}), conv = escolhaConvites(null);
+  abrir("Nova cliente", formulario([campo("Nome", nome), campo("Telefone", tel, "Com DDD"), conv.campo], "Salvar", async () => {
+    await api("POST", "/clientes", {nome: nome.value, telefone: tel.value, convites: conv.valor()}); resultado("Cliente salva.");
+  }));
+}
+async function verCliente(telefone) {
+  let c; try { c = await api("GET", `/clientes/${q(telefone)}`); } catch (e) { return avisar(e.message); }
+  const nome = el("input", {value: c.nome}), conv = escolhaConvites(c.convites);
+  const bloco = (t, l, v) => [el("h3", {}, t), l.length ? el("ul", {className: "lista"}, l.map(e => el("li", {}, linhaEvento(e, true)))) : el("p", {className: "dica"}, v)];
+  abrir(c.nome || "Cliente", el("p", {className: "dica"}, fone(c.telefone)), el("button", {onclick: () => marcar(c)}, "Marcar horário para ela"),
+    el("div", {}, bloco("Próximos horários", c.futuros, "Nenhum horário marcado."), bloco("Histórico", c.passados, "Nenhum atendimento ainda.")),
+    formulario([campo("Nome", nome), conv.campo, c.convites_em && el("small", {}, `Resposta registrada em ${dataCurta(c.convites_em)}.`)], "Salvar", async () => {
+      await api("PUT", `/clientes/${q(telefone)}`, {nome: nome.value, convites: conv.valor()}); resultado("Cliente salva.");
+    }, el("button", {type: "button", className: "perigo", onclick: () => confirmar("Apagar os dados?", `Nome, telefone e conversa de ${c.nome || "esta cliente"} serão apagados. Os horários antigos ficam na agenda sem identificação. Não dá para desfazer.`, "Apagar dados", async () => {
+      await api("DELETE", `/clientes/${q(telefone)}`); resultado("Dados apagados.");
+    })}, "Apagar dados")));
+}
+
+/* ---------- esperando ---------- */
+function contar(n) { const e = $("#qtd"); e.hidden = !n; e.textContent = n; }
+async function telaEsperando(minha) {
+  tela.replaceChildren(el("h2", {}, "Esperando você"), el("p", {className: "vazio"}, "Carregando…"));
+  const d = await api("GET", "/conversas"); if (minha !== vez) return; contar(d.length);
+  tela.replaceChildren(el("div", {className: "topo"}, el("h2", {}, "Esperando você")),
+    d.length ? el("p", {className: "faixa"}, "Responda pelo seu WhatsApp, na conversa com o número do salão: #responder, o telefone, dois-pontos e a mensagem.") : "",
+    d.length ? el("ul", {className: "lista"}, d.map(c => el("li", {}, el("div", {className: "item sem"},
+      el("span", {className: "meio"}, el("b", {}, c.nome || fone(c.telefone)), el("small", {}, `${fone(c.telefone)} · ${espera(c.desde)}`), el("small", {}, c.motivo)),
+      el("button", {onclick: async ev => { ev.target.disabled = true; try { await api("POST", `/conversas/${q(c.telefone)}/devolver`); avisar("O agente voltou a atender."); ir("esperando"); } catch (e) { avisar(e.message); ev.target.disabled = false; } }}, "Devolver ao agente"))))) :
+      el("p", {className: "vazio"}, "Ninguém esperando. O agente está cuidando de tudo."));
+}
+
+/* ---------- cadastro ---------- */
+async function salvo(texto) { salao = await api("GET", "/salao"); resultado(texto); }
+async function telaCadastro() {
+  const linha = (t, d, f) => el("li", {}, el("button", {className: "item sem", onclick: f}, el("span", {className: "meio"}, el("b", {}, t), el("small", {}, d))));
+  const h = salao.horario_funcionamento, resumo = DIAS.map(([id, n]) => `${n}: ${(h[id] || []).map(f => `${f.inicio.slice(0, 5)} às ${f.fim.slice(0, 5)}`).join(" e ") || "fechado"}`);
+  tela.replaceChildren(
+    el("div", {className: "topo"}, el("h2", {}, "Serviços"), el("button", {className: "pri", onclick: () => servico()}, "Novo serviço")),
+    el("ul", {className: "lista"}, salao.servicos.map(s => linha(s.nome, `${s.duracao_min} min · ${reais(s)}` + (s.max_simultaneos > 1 ? ` · até ${s.max_simultaneos} ao mesmo tempo` : ""), () => servico(s)))),
+    el("h3", {}, "Horário de atendimento"), el("p", {}, resumo.map(r => [r, el("br")])), el("p", {}, el("button", {onclick: horarios}, "Mudar horários")),
+    el("div", {className: "topo"}, el("h3", {}, "Perguntas frequentes"), el("button", {onclick: () => pergunta()}, "Nova pergunta")),
+    salao.perguntas_frequentes.length ? el("ul", {className: "lista"}, salao.perguntas_frequentes.map(p => linha(p.tema, p.resposta, () => pergunta(p)))) : el("p", {className: "dica"}, "Nenhuma pergunta cadastrada."),
+    el("h3", {}, "Acesso"), el("button", {className: "perigo", onclick: () => confirmar("Sair de todos os aparelhos?", "Todos os acessos ao painel param de valer, inclusive este.", "Sair de todos", async () => { await api("POST", "/sair-de-todos"); fechar(); telaEntrada("Pronto, você saiu de todos os aparelhos."); })}, "Sair de todos os aparelhos"));
+}
+function servico(s) {
+  const nome = el("input", {value: s?.nome || ""}), dur = el("input", {type: "number", inputMode: "numeric", min: 5, max: 600, step: 5, value: s?.duracao_min ?? 60}),
+    preco = el("input", {inputMode: "decimal", value: s?.preco == null ? "" : String(s.preco).replace(".", ",")}), partir = el("input", {type: "checkbox", checked: !!s?.preco_a_partir}),
+    max = el("input", {type: "number", inputMode: "numeric", min: 1, max: 10, value: s?.max_simultaneos ?? 1}), desc = el("textarea", {value: s?.descricao || ""}), obs = el("textarea", {value: s?.observacoes || ""}), sin = el("input", {value: (s?.sinonimos || []).join(", ")});
+  abrir(s ? s.nome : "Novo serviço", formulario([campo("Nome", nome), el("div", {className: "dois"}, campo("Duração (min)", dur), campo("Clientes ao mesmo tempo", max)),
+    campo("Preço (R$)", preco, "Deixe vazio para “sob consulta”."), marca("É um preço “a partir de”", partir), campo("Descrição", desc, "O agente usa este texto para explicar o serviço."), campo("Observações", obs), campo("Outros nomes", sin, "Como as clientes chamam, separados por vírgula.")], "Salvar", async () => {
+    const texto = preco.value.replace(/[R$\s]/g, ""), p = texto ? Number(texto.includes(",") ? texto.replaceAll(".", "").replace(",", ".") : texto) : null;
+    if (Number.isNaN(p)) throw new Falha("Confira o preço.");
+    const d = {nome: nome.value, duracao_min: Number(dur.value), max_simultaneos: Number(max.value), preco: p, preco_a_partir: partir.checked, descricao: desc.value, observacoes: obs.value, sinonimos: lista(sin.value)};
+    await api(s ? "PUT" : "POST", s ? `/servicos/${q(s.id)}` : "/servicos", d); await salvo("Serviço salvo. O agente já usa os novos dados.");
+  }, s && el("button", {type: "button", className: "perigo", onclick: async () => {
+    try {
+      const {futuros} = await api("DELETE", `/servicos/${q(s.id)}`);
+      confirmar(`Tirar ${s.nome}?`, "O agente deixa de oferecer este serviço." + (futuros ? ` ${futuros === 1 ? "Há 1 horário marcado, que continua" : `Há ${futuros} horários marcados, que continuam`} na agenda.` : ""), "Tirar serviço", async () => { await api("DELETE", `/servicos/${q(s.id)}?confirmado=true`); await salvo("Serviço tirado do cadastro."); });
+    } catch (e) { avisar(e.message); }
+  }}, "Tirar")));
+}
+function horarios() {
+  const dias = DIAS.map(([id, nome]) => {
+    const faixas = el("div"), add = (f = {inicio: "09:00", fim: "18:00"}) => {
+      const p = el("div", {className: "par"}, el("input", {type: "time", value: f.inicio.slice(0, 5), "aria-label": `${nome}, início`}), el("input", {type: "time", value: f.fim.slice(0, 5), "aria-label": `${nome}, fim`}), el("button", {type: "button", "aria-label": `Tirar horário de ${nome}`, onclick: () => p.remove()}, "Tirar"));
+      faixas.append(p);
+    };
+    (salao.horario_funcionamento[id] || []).forEach(add);
+    return {id, faixas, no: el("div", {className: "dia"}, el("div", {className: "topo"}, el("b", {}, nome), el("button", {type: "button", onclick: () => add()}, "Adicionar horário")), faixas)};
+  });
+  abrir("Horário de atendimento", el("p", {className: "dica"}, "Para o almoço, use dois horários no mesmo dia. Dia sem horário fica fechado."), formulario(dias.map(d => d.no), "Salvar", async () => {
+    const corpo = {};
+    for (const d of dias) corpo[d.id] = [...d.faixas.children].map(p => { const [a, b] = p.querySelectorAll("input"); return {inicio: a.value, fim: b.value}; });
+    await api("PUT", "/horarios", corpo); await salvo("Horários salvos. O agente já segue o novo expediente.");
+  }));
+}
+function pergunta(p) {
+  const tema = el("input", {value: p?.tema || ""}), resp = el("textarea", {value: p?.resposta || ""}), pal = el("input", {value: (p?.palavras || []).join(", ")});
+  abrir(p ? p.tema : "Nova pergunta", formulario([campo("Assunto", tema, "Exemplo: formas de pagamento"), campo("Resposta", resp, "O agente envia exatamente este texto."), campo("Palavras-chave", pal, "Separadas por vírgula. Exemplo: pix, cartão, pagar")], "Salvar", async () => {
+    await api(p ? "PUT" : "POST", p ? `/perguntas/${q(p.id)}` : "/perguntas", {tema: tema.value, resposta: resp.value, palavras: lista(pal.value)}); await salvo("Pergunta salva.");
+  }, p && el("button", {type: "button", className: "perigo", onclick: () => confirmar("Apagar a pergunta?", `O agente deixa de responder sobre “${p.tema}”.`, "Apagar", async () => { await api("DELETE", `/perguntas/${q(p.id)}`); await salvo("Pergunta apagada."); })}, "Apagar")));
+}
+
+/* ---------- navegação ---------- */
+const TELAS = {agenda: telaAgenda, clientes: telaClientes, esperando: telaEsperando, cadastro: telaCadastro};
+async function ir(nome) {
+  const minha = ++vez, trocou = nome !== atual; atual = nome;
+  document.querySelectorAll("nav button").forEach(b => b.dataset.tela === nome ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  if (trocou) scrollTo(0, 0);
+  try { await TELAS[nome](minha); }
+  catch (e) {
+    if (minha !== vez || $("#menu").hidden) return;
+    tela.replaceChildren(el("p", {className: "vazio erro", role: "alert"}, e.message), el("button", {onclick: () => ir(nome)}, "Tentar de novo"));
+  }
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => ir(b.dataset.tela)));
+async function iniciar() {
+  salao = await api("GET", "/salao"); dia = salao.hoje;
+  $("#salao").textContent = salao.nome; $("#menu").hidden = false;
+  api("GET", "/conversas").then(d => contar(d.length)).catch(() => {});
+  await ir("agenda");
+}
+function comecar() {
+  const codigo = new URLSearchParams(location.hash.slice(1)).get("entrar");
+  history.replaceState(null, "", "/painel");
+  if (codigo) return telaConfirmar(codigo);
+  iniciar().catch(e => { if ($("#menu").hidden && !tela.querySelector("h2")) tela.replaceChildren(el("p", {className: "vazio erro"}, e.message)); });
+}
+addEventListener("hashchange", () => { if (location.hash.includes("entrar=")) comecar(); });
+comecar();
+</script>
+</body>
+</html>

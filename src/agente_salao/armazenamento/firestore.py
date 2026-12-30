@@ -50,7 +50,7 @@ class RepositorioFirestore:
 
     def salvar_nome_cliente(self, telefone: str, nome: str) -> None:
         self.db.collection("clientes").document(telefone).set(
-            {"nome": nome, "atualizado_em": firestore.SERVER_TIMESTAMP}
+            {"nome": nome, "atualizado_em": firestore.SERVER_TIMESTAMP}, merge=True
         )
 
     def registrar_ultima_mensagem(self, contato: str, quando: str) -> None:
@@ -155,3 +155,60 @@ class RepositorioFirestore:
                 lote.commit()
                 lote = self.db.batch()
         lote.commit()
+
+    # ------------------------------------------------------------------ painel (007)
+    def guardar_acesso(self, chave: str, tipo: str, expira: datetime) -> None:
+        self.db.collection("acessos").document(chave).set(
+            {"tipo": tipo, "expira": expira.astimezone(UTC)}
+        )
+
+    def consumir_link(self, chave: str, agora: datetime) -> bool:
+        ref = self.db.collection("acessos").document(chave)
+
+        @firestore.transactional
+        def _consumir(transacao: firestore.Transaction) -> bool:
+            dados = ref.get(transaction=transacao).to_dict()
+            if not dados or dados["tipo"] != "link":
+                return False
+            transacao.delete(ref)
+            return dados["expira"] > agora
+
+        return _consumir(self.db.transaction())
+
+    def sessao_valida(self, chave: str, agora: datetime) -> bool:
+        dados = self.db.collection("acessos").document(chave).get().to_dict()
+        return bool(dados and dados["tipo"] == "sessao" and dados["expira"] > agora)
+
+    def apagar_acessos(self) -> None:
+        self._apagar(self.db.collection("acessos").stream())
+
+    def limpar_acessos(self, agora: datetime) -> None:
+        filtro = firestore.FieldFilter("expira", "<=", agora.astimezone(UTC))
+        self._apagar(self.db.collection("acessos").where(filter=filtro).stream())
+
+    @staticmethod
+    def _cliente(doc: firestore.DocumentSnapshot) -> dict[str, Any]:
+        d = doc.to_dict() or {}
+        campos = {c: d.get(c) for c in ("convites", "convites_em")}
+        return {"telefone": doc.id, "nome": d.get("nome", ""), **campos}
+
+    def listar_clientes(self) -> list[dict[str, Any]]:
+        return [self._cliente(d) for d in self.db.collection("clientes").stream()]
+
+    def obter_cliente(self, telefone: str) -> dict[str, Any] | None:
+        doc = self.db.collection("clientes").document(telefone).get()
+        return self._cliente(doc) if doc.exists else None
+
+    def salvar_convites(self, telefone: str, aceita: bool | None, em: str) -> None:
+        self.db.collection("clientes").document(telefone).set(
+            {
+                "convites": aceita,
+                "convites_em": em,
+                "atualizado_em": firestore.SERVER_TIMESTAMP,
+            },
+            merge=True,
+        )
+
+    def conversas_com_humano(self) -> list[Conversa]:
+        docs = self._onde("conversas", "estado", "com_humano")
+        return [Conversa.de_dict(d.to_dict()) for d in docs]

@@ -19,7 +19,7 @@ FUTURO = timedelta(days=2 * 365)
 PROCESSADAS = timedelta(days=30)
 
 
-def _apagar(agente: Agente, telefone: str) -> None:
+def _apagar_dados(agente: Agente, telefone: str) -> None:
     """Pode ser repetido: se parar no meio, a cliente continua na lista da próxima vez."""
     agora = agente.relogio.agora()
     agente.repo.apagar_contato(telefone)
@@ -43,6 +43,7 @@ def apagar_antigos(agente: Agente, dias: int, maximo: int) -> int:
     dono = agente.config.telefone_dono
     vencidos = [tel for tel, quando in ultimo.items() if quando < limite and tel != dono]
     agente.repo.limpar_processadas(agora - PROCESSADAS)
+    agente.repo.limpar_acessos(agora)
     if len(vencidos) > maximo:
         log.error("Limpeza parada: %s contatos, acima do limite de %s", len(vencidos), maximo)
         if dono:
@@ -55,7 +56,7 @@ def apagar_antigos(agente: Agente, dias: int, maximo: int) -> int:
     apagados = 0
     for tel in vencidos:
         try:
-            _apagar(agente, tel)
+            _apagar_dados(agente, tel)
             apagados += 1
         except Exception:  # noqa: BLE001 - tenta de novo amanhã
             log.exception("Falha ao apagar os dados de um contato")
@@ -66,17 +67,22 @@ def apagar_antigos(agente: Agente, dias: int, maximo: int) -> int:
     return apagados
 
 
-def _telefone(texto: str) -> str:
+def normalizar_telefone(texto: str) -> str:
     digitos = re.sub(r"\D", "", texto)
     if len(digitos) in (10, 11):
         digitos = "55" + digitos
     return normalizar_celular_br(digitos)
 
 
+def apagar_cliente(agente: Agente, telefone: str) -> None:
+    _apagar_dados(agente, telefone)
+    agente.repo.registrar_auditoria("dados_apagados", {"motivo": "pedido", "quantidade": 1})
+
+
 def apagar_a_pedido(agente: Agente, pedido: str) -> str:
     """Comando #apagar do dono. Devolve a resposta para ele."""
     m = re.fullmatch(r"([\d\s()+.-]+?)\s*(sim)?[.!]?", pedido.strip(), re.IGNORECASE)
-    tel = _telefone(m[1]) if m else ""
+    tel = normalizar_telefone(m[1]) if m else ""
     if not tel:
         return "Use: #apagar <telefone>"
     if tel == agente.config.telefone_dono:
@@ -96,6 +102,5 @@ def apagar_a_pedido(agente: Agente, pedido: str) -> str:
             f"Apagar todos os dados de {nome or 'cliente sem nome'} ({tel})? Não dá para "
             f"desfazer. Para confirmar, responda: #apagar {tel} SIM"
         )
-    _apagar(agente, tel)
-    agente.repo.registrar_auditoria("dados_apagados", {"motivo": "pedido", "quantidade": 1})
+    apagar_cliente(agente, tel)
     return f"Pronto: os dados de {tel} foram apagados."

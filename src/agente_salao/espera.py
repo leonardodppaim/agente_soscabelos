@@ -85,6 +85,8 @@ class Atendente:
             self.repo.registrar_ultima_mensagem(msg.contato, agora.isoformat())
         if msg.tipo in IGNORADOS and not (eh_dono and self.repo.midias_pendentes()):
             return
+        if not eh_dono:
+            self.repo.registrar_ultima_mensagem(msg.contato, agora.isoformat())
         urgente = self.agente.urgente(msg)
         espera = 0 if urgente or not self.agendador else self._sortear(msg.contato)
         responder_em = agora + timedelta(seconds=espera)

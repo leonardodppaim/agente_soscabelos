@@ -42,6 +42,7 @@ para o WhatsApp do salão.</p>
 <li>Número de telefone e nome do seu perfil no WhatsApp;</li>
 <li>O nome que você informar ao assistente na primeira marcação, guardado para as próximas;</li>
 <li>As mensagens que você envia ao assistente, incluindo áudios, fotos e outros arquivos;</li>
+<li>Sua resposta, quando o salão perguntar se você aceita receber convites;</li>
 <li>Seus agendamentos: serviço, data, horário e situação (marcado, remarcado, cancelado).</li>
 </ul>
 

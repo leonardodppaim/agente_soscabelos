@@ -11,6 +11,7 @@ from .agente.interpretador import identificar_servico
 from .agente.textos import data_por_extenso
 from .dominio import Conversa, MensagemRecebida
 from .exclusao import apagar_a_pedido
+from .painel.acesso import link_do_painel
 
 if TYPE_CHECKING:
     from .agente.agente import Agente
@@ -18,6 +19,14 @@ if TYPE_CHECKING:
 
 def _so_digitos(texto: str) -> str:
     return re.sub(r"\D", "", texto)
+
+
+def devolver_ao_agente(agente: Agente, tel: str) -> None:
+    conversa = agente._carregar_conversa(tel)
+    conversa.reiniciar()
+    conversa.midias = []
+    agente._salvar(conversa)
+    agente.repo.registrar_auditoria("devolveu_ao_agente", {"contato": tel})
 
 
 def executar_comando_dono(agente: Agente, texto: str) -> None:
@@ -38,10 +47,7 @@ def executar_comando_dono(agente: Agente, texto: str) -> None:
         if cmd == "#assumir":
             agente.passar_para_humano(conversa, "o dono assumiu a conversa")
         else:
-            conversa.reiniciar()
-            conversa.midias = []
-            agente._salvar(conversa)
-            agente.repo.registrar_auditoria("devolveu_ao_agente", {"contato": tel})
+            devolver_ao_agente(agente, tel)
             responder(f"Conversa com {tel} devolvida ao agente.")
     elif cmd == "#responder":
         alvo, sep, mensagem = resto.partition(":")
@@ -85,6 +91,8 @@ def executar_comando_dono(agente: Agente, texto: str) -> None:
         agente.processar(
             MensagemRecebida(id="", contato=dono, texto=pedido.strip() or "quero marcar")
         )
+    elif cmd == "#painel":
+        responder(link_do_painel(agente))
     elif cmd == "#apagar":
         responder(apagar_a_pedido(agente, resto))
     elif cmd == "#servicos":

@@ -4,7 +4,7 @@ As essenciais bloqueiam o início da implementação.
 
 ## Perguntas sem resposta
 
-- [ ] Arquitetura e stack — Frontend
+- [x] Arquitetura e stack — Frontend: página única servida pelo FastAPI (spec 007)
 - [ ] Arquitetura e stack — Padrões de código
 - [ ] Qualidade e DevOps — Cobertura mínima
 - [ ] Qualidade e DevOps — Revisão e qualidade

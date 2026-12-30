@@ -1,6 +1,6 @@
 # Spec: Painel do salão
 
-- Status: Em revisão (aguardando aprovação do Léo)
+- Status: Aprovada pelo Léo em 2026-12-30
 - Prioridade: Versão completa, etapa 2
 - Depende de: Configuração do salão, Integração Google Calendar, Atendimento humano, Exclusão de dados
 - Constituição: [00-constituicao](../../docs/sdd/00-constituicao.md)
@@ -93,4 +93,4 @@ Propostas sujeitas à aprovação desta spec.
 - [x] Sem detalhes de implementação (o quê e porquê, não o como)
 - [x] Todo requisito é testável
 - [x] Nenhum [NEEDS CLARIFICATION] restante
-- [ ] Aprovada pelo Léo
+- [x] Aprovada pelo Léo
