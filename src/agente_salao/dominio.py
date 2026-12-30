@@ -110,6 +110,8 @@ class MensagemRecebida:
     tipo: str = "text"
     nome_perfil: str = ""
     midia_id: str = ""  # áudio, foto, vídeo, documento, figurinha (spec 003)
+    arquivo: str = ""  # nome do documento
+    detalhe: str = ""  # link do mapa ou dados do contato: só para o dono (spec 013)
 
 
 @dataclass
@@ -143,10 +145,14 @@ class Conversa:
     fora_assunto: int = 0  # assuntos fora do salão nesta conversa (spec 012)
     despediu: bool = False  # já retribuiu agradecimento ou despedida: não prolongar
     atualizada_em: str | None = None
+    # Arquivos que o dono recebe se a conversa passar para ele (spec 013); só a referência
+    midias: list[dict[str, str]] = field(default_factory=list)
 
     def reiniciar(self) -> None:
         contato, proc_t, proc_n = self.contato, self.procuracao_telefone, self.procuracao_nome
+        midias = self.midias
         self.__init__(contato)  # type: ignore[misc]
+        self.midias = midias
         self.procuracao_telefone, self.procuracao_nome = proc_t, proc_n
 
     def para_dict(self) -> dict[str, Any]:

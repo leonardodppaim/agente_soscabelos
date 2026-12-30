@@ -1,4 +1,4 @@
-"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006, 010, 011 e 012)."""
+"""Máquina de estados do agente de conversa (specs 003, 004, 005, 006 e 010 a 014)."""
 
 from __future__ import annotations
 
@@ -55,6 +55,8 @@ NOMES_MIDIA = {
     "location": "localização",
     "contacts": "contato",
 }
+ARQUIVOS = ("image", "video", "document")  # vão sempre para o dono (spec 013)
+MAX_MIDIAS = 20
 IGNORADOS = ("reaction", "sticker")  # reações e figurinhas não pedem resposta
 
 AJUDA_DONO = (
@@ -66,6 +68,7 @@ AJUDA_DONO = (
     "#marcar <telefone> <nome>: <pedido> — marca para um cliente (continue a conversa aqui)\n"
     "#servicos — lista serviços, duração e atendimentos simultâneos\n"
     "#simultaneo <serviço> <número> — clientes ao mesmo tempo (1 = um por vez)\n"
+    "#apagar <telefone> — apaga os dados de um cliente que pediu\n"
     "#ajuda — esta lista"
 )
 
@@ -101,6 +104,7 @@ MOTIVOS_PESSOA = {
     "reclamacao": "a cliente fez uma reclamação",
     "saude": "a cliente relatou ou perguntou algo sobre saúde",
     "desconto": "a cliente pediu desconto",
+    "exclusao": "a cliente pediu para apagar os dados dela (use #apagar <telefone>)",
 }
 
 
@@ -186,13 +190,12 @@ class Agente:
             self._salvar(conversa)
             if dono and contato != dono:
                 for m in msgs:
-                    nome = m.nome_perfil or "cliente"
-                    resumo = self._resumo(m)
-                    self._avisar_dono(
-                        f"[{nome} {contato}] {resumo}", nome, contato, f"nova mensagem: {resumo}"
-                    )
+                    self._repassar_ao_dono(m)
             return
 
+        if dono and contato != dono:
+            novas = [self._referencia(m) for m in msgs if self._tem_arquivo(m)]
+            conversa.midias = (conversa.midias + novas)[-MAX_MIDIAS:]
         msg = msgs[0]
         if len(msgs) > 1:
             texto = "\n".join(m.texto for m in msgs if m.texto)
@@ -220,6 +223,12 @@ class Agente:
             self._receber_nome(turno)  # o nome não passa pelo modelo de IA (spec 010)
         else:
             self._conversar(turno)
+        if conversa.estado != "com_humano":
+            # O agente seguiu sozinho: o dono recebe as fotos só para saber, sem os áudios.
+            for ref in [r for r in conversa.midias if r["tipo"] in ARQUIVOS]:
+                conversa.midias.remove(ref)
+                legenda = f"{ref['legenda']}\nSó para você saber: o agente está atendendo."
+                self._encaminhar({**ref, "legenda": legenda})
         self._salvar(conversa)
         for r in turno.respostas:
             self.canal.enviar_texto(contato, r)
@@ -325,13 +334,61 @@ class Agente:
     def _avisar_dono(self, texto: str, nome: str, contato: str, motivo: str) -> None:
         """Fora das 24 horas desde a última mensagem do dono, a Meta só aceita modelos."""
         dono = self.config.telefone_dono
-        ultima = self.repo.obter_ultima_mensagem(dono) if self.modelo_aviso else None
-        aberta = bool(ultima and self.relogio.agora() - datetime.fromisoformat(ultima) < JANELA_24H)
-        if not self.modelo_aviso or aberta:
+        if self._janela_aberta():
             self.canal.enviar_texto(dono, texto)
             return
+        if any(p["contato"] == contato for p in self.repo.midias_pendentes()):
+            motivo = f"{motivo[:240]} (responda esta mensagem para receber os arquivos)"
         parametros = [re.sub(r"\s+", " ", p).strip()[:300] or "-" for p in (nome, contato, motivo)]
         self.canal.enviar_aviso(dono, self.modelo_aviso, parametros, texto)
+
+    def _janela_aberta(self) -> bool:
+        if not self.modelo_aviso:
+            return True
+        ultima = self.repo.obter_ultima_mensagem(self.config.telefone_dono)
+        return bool(ultima and self.relogio.agora() - datetime.fromisoformat(ultima) < JANELA_24H)
+
+    # ------------------------------------------------------------------ arquivos ao dono (spec 013)
+    @staticmethod
+    def _tem_arquivo(msg: MensagemRecebida) -> bool:
+        return bool(msg.midia_id) and msg.tipo in (*ARQUIVOS, "audio")
+
+    def _referencia(self, msg: MensagemRecebida) -> dict[str, str]:
+        nome = self.repo.obter_nome_cliente(msg.contato) or msg.nome_perfil or "cliente"
+        return {
+            "id": msg.id,
+            "contato": msg.contato,
+            "nome": nome,
+            "tipo": msg.tipo,
+            "midia_id": msg.midia_id,
+            "arquivo": msg.arquivo,
+            "legenda": f"[{nome} {msg.contato}] {self._resumo(msg)}",
+            "em": self.relogio.agora().isoformat(),
+        }
+
+    def _encaminhar(self, ref: dict[str, str]) -> None:
+        """Fora das 24 horas a Meta não aceita arquivos: ficam pendentes até o dono escrever."""
+        if self._janela_aberta():
+            self.enviar_arquivo(ref)
+        else:
+            self.repo.guardar_midia_pendente(ref)
+
+    def enviar_arquivo(self, ref: dict[str, str]) -> None:
+        dono = self.config.telefone_dono
+        if ref["tipo"] == "audio":  # áudio não tem legenda no WhatsApp
+            self.canal.enviar_texto(dono, ref["legenda"])
+        self.canal.encaminhar_midia(dono, ref)
+
+    def _repassar_ao_dono(self, msg: MensagemRecebida) -> None:
+        """Conversa com humano: cada mensagem da cliente vai para o dono na hora."""
+        ref = self._referencia(msg)
+        if self._tem_arquivo(msg):
+            self._encaminhar(ref)
+            if self._janela_aberta():
+                return  # a legenda já traz o nome, o telefone e o texto
+        self._avisar_dono(
+            ref["legenda"], ref["nome"], msg.contato, f"nova mensagem: {self._resumo(msg)}"
+        )
 
     # ------------------------------------------------------------------ áudio e mídia
     def _preparar_texto(self, msg: MensagemRecebida) -> str | None:
@@ -369,11 +426,9 @@ class Agente:
         if msg.tipo == "text":
             return msg.texto
         rotulo = f"({self._nome_midia(msg)})"
-        if msg.texto:
-            return f"{rotulo} {msg.texto}"
-        if msg.tipo == "audio":
-            return f"{rotulo} não consegui transcrever; ouça no WhatsApp do salão"
-        return f"{rotulo} veja no WhatsApp do salão"
+        if msg.tipo == "audio" and not msg.texto:
+            return f"{rotulo} não consegui transcrever"
+        return " ".join(p for p in (rotulo, msg.texto, msg.detalhe) if p)
 
     def _nao_deu_para_entender(self, t: Turno, motivo: str, msg: MensagemRecebida) -> None:
         """Áudio ou mídia que o agente não consegue tratar: nunca pede para escrever."""
@@ -395,9 +450,11 @@ class Agente:
             parada = self.relogio.agora() - datetime.fromisoformat(conversa.atualizada_em)
             if conversa.estado == "com_humano" and parada > EXPIRA_HUMANO:
                 conversa.reiniciar()
+                conversa.midias = []
             elif conversa.estado != "com_humano" and parada > self._validade(conversa):
                 conversa.reiniciar()
                 conversa.procuracao_telefone = conversa.procuracao_nome = None
+                conversa.midias = []
         return conversa
 
     def _validade(self, conversa: Conversa) -> timedelta:
@@ -413,7 +470,9 @@ class Agente:
     def passar_para_humano(
         self, conversa: Conversa, motivo: str, nome: str = "", detalhe: str = ""
     ) -> None:
+        midias = conversa.midias
         conversa.reiniciar()
+        conversa.midias = []
         conversa.estado = "com_humano"
         conversa.motivo_humano = motivo
         self._salvar(conversa)
@@ -422,6 +481,10 @@ class Agente:
         )
         dono = self.config.telefone_dono
         if dono and dono != conversa.contato:
+            aberta = self._janela_aberta()
+            if not aberta:  # antes do aviso, que diz se há arquivos esperando
+                for ref in midias:
+                    self._encaminhar(ref)
             self._avisar_dono(
                 f"Conversa com {nome or 'cliente'} ({conversa.contato}) passou para você. "
                 f"Motivo: {motivo}.\n"
@@ -432,6 +495,9 @@ class Agente:
                 conversa.contato,
                 f"{motivo}. {detalhe}" if detalhe else motivo,
             )
+            if aberta:
+                for ref in midias:
+                    self._encaminhar(ref)
 
     # ------------------------------------------------------------------ decisão
     def _decidir(self, t: Turno, i: Interpretacao) -> None:

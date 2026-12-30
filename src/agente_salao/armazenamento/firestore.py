@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Any
 
 from google.api_core.exceptions import AlreadyExists
@@ -101,3 +103,55 @@ class RepositorioFirestore:
 
     def concluir_lote(self, id_lote: str) -> None:
         self._lote(id_lote).delete()
+
+    # ------------------------------------------------------------------ arquivos pendentes (013)
+    def guardar_midia_pendente(self, ref: dict[str, str]) -> None:
+        self.db.collection("midias_pendentes").document(ref["id"]).set(ref)
+
+    def midias_pendentes(self) -> list[dict[str, str]]:
+        docs = self.db.collection("midias_pendentes").stream()
+        return sorted((d.to_dict() for d in docs), key=lambda r: r["em"])
+
+    def remover_midias_pendentes(self, ids: list[str]) -> None:
+        for i in ids:
+            self.db.collection("midias_pendentes").document(i).delete()
+
+    # ------------------------------------------------------------------ exclusão de dados (014)
+    def contatos(self) -> dict[str, datetime]:
+        vistos: dict[str, datetime] = {}
+        for doc in self.db.collection("clientes").stream():
+            vistos[doc.id] = (doc.to_dict() or {}).get("atualizado_em") or doc.update_time
+        for doc in self.db.collection("conversas").stream():
+            em = (doc.to_dict() or {}).get("atualizada_em")
+            quando = datetime.fromisoformat(em) if em else doc.update_time
+            vistos[doc.id] = max(quando, vistos.get(doc.id, quando))
+        return vistos
+
+    def apagar_contato(self, telefone: str) -> None:
+        for campo in ("contato", "cliente"):
+            for doc in self._onde("auditoria", campo, telefone):
+                doc.reference.update({campo: firestore.DELETE_FIELD})
+        for colecao in ("lotes", "midias_pendentes"):
+            self._apagar(self._onde(colecao, "contato", telefone))
+        for doc in self._onde("conversas", "procuracao_telefone", telefone):
+            doc.reference.update({"procuracao_telefone": None, "procuracao_nome": None})
+        for colecao in ("filas", "ultimas_mensagens", "clientes", "conversas"):
+            self.db.collection(colecao).document(telefone).delete()
+
+    def limpar_processadas(self, antes_de: datetime) -> None:
+        filtro = firestore.FieldFilter("em", "<", antes_de.astimezone(UTC))
+        self._apagar(self.db.collection("mensagens_processadas").where(filter=filtro).stream())
+
+    def _onde(self, colecao: str, campo: str, valor: str) -> list[firestore.DocumentSnapshot]:
+        filtro = firestore.FieldFilter(campo, "==", valor)
+        return list(self.db.collection(colecao).where(filter=filtro).stream())
+
+    def _apagar(self, docs: Iterable[firestore.DocumentSnapshot]) -> None:
+        lote, n = self.db.batch(), 0
+        for doc in docs:
+            lote.delete(doc.reference)
+            n += 1
+            if n % 400 == 0:  # o Firestore aceita até 500 por vez
+                lote.commit()
+                lote = self.db.batch()
+        lote.commit()

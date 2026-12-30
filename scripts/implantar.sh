@@ -108,17 +108,19 @@ fi
 URL="$(gcloud run services describe "$SERVICO" --region "$REGIAO" --format='value(status.url)')"
 TAREFA="$(gcloud secrets versions access latest --secret=tarefa-token)"
 
-echo "==> Rotina de lembretes (de hora em hora)"
-if gcloud scheduler jobs describe lembretes --location "$REGIAO" >/dev/null 2>&1; then
-  ACAO=update
-  CABECALHO=(--update-headers "X-Tarefa-Token=$TAREFA")
-else
-  ACAO=create
-  CABECALHO=(--headers "X-Tarefa-Token=$TAREFA")
-fi
-gcloud scheduler jobs "$ACAO" http lembretes --location "$REGIAO" --schedule "0 * * * *" \
-  --time-zone "America/Sao_Paulo" --uri "$URL/tarefas/lembretes" --http-method POST \
-  "${CABECALHO[@]}" >/dev/null
+criar_rotina() {  # nome horario
+  local acao=create cabecalho=(--headers "X-Tarefa-Token=$TAREFA")
+  if gcloud scheduler jobs describe "$1" --location "$REGIAO" >/dev/null 2>&1; then
+    acao=update
+    cabecalho=(--update-headers "X-Tarefa-Token=$TAREFA")
+  fi
+  gcloud scheduler jobs "$acao" http "$1" --location "$REGIAO" --schedule "$2" \
+    --time-zone "America/Sao_Paulo" --uri "$URL/tarefas/$1" --http-method POST \
+    "${cabecalho[@]}" >/dev/null
+}
+echo "==> Rotinas: lembretes (de hora em hora) e limpeza de dados antigos (de madrugada)"
+criar_rotina lembretes "0 * * * *"
+criar_rotina limpeza "17 3 * * *"
 
 echo
 echo "Pronto! Agora, no painel da Meta (WhatsApp > Configuração > Webhook):"

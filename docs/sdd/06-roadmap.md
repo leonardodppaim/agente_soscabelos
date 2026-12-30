@@ -28,6 +28,11 @@
 
 ### Perguntas em aberto
 
+- De quanto em quanto tempo cada serviço precisa de retoque?
+- Quais pacotes o salão vende, com quantas sessões e parcelas? Quantos dias antes lembrar do vencimento?
+- Quais produtos vende, com que preços, e quando cobra: na encomenda ou na retirada?
+- Quantas clientes, pacotes e encomendas por mês?
+
 - Qual o nome do salão do cliente?
 - O número atual do salão será migrado para a API oficial ou será um número novo?
 
@@ -49,9 +54,16 @@ Cliente aprova escopo e cada entrega; Léo aprova decisões técnicas
 - [Dúvidas sobre serviços](../../specs/011-duvidas-sobre-servicos/spec.md) (depende de: Configuração do salão, Agente de conversa)
 - [Conversa humanizada](../../specs/012-conversa-humanizada/spec.md) (depende de: Agente de conversa, Atendimento humano)
 
-### Versão 1.1
+### Versão completa
 
-- [Painel do salão](../../specs/007-painel-do-salao/spec.md) (depende de: Configuração do salão)
+Ordem aprovada pelo Léo em 2026-12-29. Cada etapa tem spec própria e é mostrada ao cliente no número de teste quando fica pronta.
+
+1. [Fotos e áudios para o dono](../../specs/013-midia-para-o-dono/spec.md) e [Exclusão de dados](../../specs/014-exclusao-de-dados/spec.md) (dependem de: Atendimento humano)
+2. [Painel do salão](../../specs/007-painel-do-salao/spec.md): agenda, clientes, serviços e autorização para receber convites (depende de: Configuração do salão)
+3. Lembrete de retoque (depende de: Painel). Exige autorização da cliente e mudança na política de privacidade, que hoje diz que os dados não são usados para propaganda
+4. Pacotes, sessões e parcelas (depende de: Painel)
+5. Produtos e encomendas (depende de: Painel)
+6. Teste completo com o cliente
 
 ### Futuro
 

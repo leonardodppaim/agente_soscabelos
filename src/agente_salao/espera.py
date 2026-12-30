@@ -8,7 +8,7 @@ import random
 import secrets
 import threading
 from dataclasses import asdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from .agente.agente import CHAMAR_PESSOA, IGNORADOS, Agente
@@ -19,6 +19,7 @@ from .tarefas import Agendador
 from .whatsapp import CanalMensagens
 
 log = logging.getLogger(__name__)
+VALIDADE_MIDIA = timedelta(days=7)  # depois disso a Meta apaga o arquivo recebido
 ATRASO_TOLERADO = timedelta(seconds=60)
 
 
@@ -47,6 +48,9 @@ class CaixaDeSaida:
     def mostrar_digitando(self, id_mensagem: str) -> None:
         self.canal.mostrar_digitando(id_mensagem)
 
+    def encaminhar_midia(self, contato: str, midia: dict[str, str]) -> None:
+        self.saidas.append({"tipo": "encaminhar_midia", "args": [contato], "midia": midia})
+
     def baixar_midia(self, midia_id: str) -> bytes:
         return self.canal.baixar_midia(midia_id)
 
@@ -56,6 +60,8 @@ def _enviar(canal: CanalMensagens, s: dict[str, Any]) -> None:
         canal.enviar_texto(*s["args"])
     elif s["tipo"] == "enviar_modelo":
         canal.enviar_modelo(*s["args"], s["params"])
+    elif s["tipo"] == "encaminhar_midia":
+        canal.encaminhar_midia(*s["args"], s["midia"])
     else:
         canal.enviar_aviso(*s["args"], s["params"], s["texto"])
 
@@ -74,9 +80,10 @@ class Atendente:
     # ------------------------------------------------------------------ chegada
     def receber(self, msg: MensagemRecebida) -> None:
         agora = self.agente.relogio.agora()
-        if msg.contato == self.agente.config.telefone_dono:
+        eh_dono = msg.contato == self.agente.config.telefone_dono
+        if eh_dono:
             self.repo.registrar_ultima_mensagem(msg.contato, agora.isoformat())
-        if msg.tipo in IGNORADOS:
+        if msg.tipo in IGNORADOS and not (eh_dono and self.repo.midias_pendentes()):
             return
         urgente = self.agente.urgente(msg)
         espera = 0 if urgente or not self.agendador else self._sortear(msg.contato)
@@ -162,9 +169,33 @@ class Atendente:
             log.exception("Erro ao processar o lote %s; chamando uma pessoa", lote.id)
             caixa.saidas = []
             self._chamar_pessoa(agente, lote)
+        pendentes = []
+        if lote.contato == agente.config.telefone_dono:
+            pendentes = self.repo.midias_pendentes()
+            self._entregar_pendentes(agente, pendentes)
         self.agente.config = agente.config  # o dono pode ter mudado com #simultaneo
         lote.saidas, lote.estado = caixa.saidas, "enviando"
         self.repo.salvar_lote(lote)
+        # Só depois de guardar as saídas: se cair antes, os arquivos continuam pendentes.
+        self.repo.remover_midias_pendentes([p["id"] for p in pendentes])
+
+    @staticmethod
+    def _entregar_pendentes(agente: Agente, pendentes: list[dict[str, str]]) -> None:
+        """O dono escreveu: a Meta volta a aceitar arquivos por 24 horas (spec 013)."""
+        limite = agente.relogio.agora() - VALIDADE_MIDIA
+        vencidos = []
+        for ref in pendentes:
+            if datetime.fromisoformat(ref["em"]) < limite:
+                vencidos.append(f"{ref['nome']} ({ref['contato']})")
+            else:
+                agente.enviar_arquivo(ref)
+        if vencidos:
+            agente.canal.enviar_texto(
+                agente.config.telefone_dono,
+                "Arquivos com mais de 7 dias não puderam ser entregues. Eram de: "
+                + ", ".join(dict.fromkeys(vencidos))
+                + ". Se precisar, peça para enviarem de novo.",
+            )
 
     @staticmethod
     def _chamar_pessoa(agente: Agente, lote: Lote) -> None:
@@ -178,12 +209,23 @@ class Atendente:
 
     def _enviar_saidas(self, lote: Lote, ultima: bool) -> None:
         falhou: set[str] = set()
-        for saida in list(lote.saidas):
+        # A resposta à cliente sai antes dos arquivos do dono, que demoram mais (spec 013).
+        for saida in sorted(lote.saidas, key=lambda s: s["args"][0] != lote.contato):
             contato = saida["args"][0]
             if contato in falhou:
                 continue  # mantém a ordem das mensagens de cada pessoa
             try:
-                _enviar(self.agente.canal, saida)
+                try:
+                    _enviar(self.agente.canal, saida)
+                except Exception:
+                    if saida["tipo"] != "encaminhar_midia" or not ultima:
+                        raise
+                    log.exception("Arquivo não encaminhado no lote %s", lote.id)
+                    self.agente.canal.enviar_texto(
+                        contato,
+                        f"{saida['midia']['legenda']}\n⚠️ O arquivo não chegou. "
+                        "Peça para a cliente enviar de novo.",
+                    )
             except Exception:  # noqa: BLE001 - tenta os outros contatos antes de desistir
                 log.exception("Falha ao enviar resposta do lote %s", lote.id)
                 falhou.add(contato)

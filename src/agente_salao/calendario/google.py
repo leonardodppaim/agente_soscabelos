@@ -11,6 +11,7 @@ from . import Intervalo
 
 ESCOPO = ["https://www.googleapis.com/auth/calendar"]
 ORIGEM = "agente_salao"
+DESCRICAO = "Agendado pelo agente do WhatsApp."
 
 
 def _dt(valor: dict[str, str]) -> datetime:
@@ -64,7 +65,7 @@ class GoogleCalendario:
     def criar(self, novo: NovoAgendamento) -> Agendamento:
         corpo = {
             "summary": f"{novo.servico.nome} — {novo.nome_cliente}",
-            "description": "Agendado pelo agente do WhatsApp.",
+            "description": DESCRICAO,
             "start": {"dateTime": novo.inicio.isoformat()},
             "end": {"dateTime": novo.fim.isoformat()},
             "extendedProperties": {
@@ -105,6 +106,18 @@ class GoogleCalendario:
             calendarId=self.calendar_id,
             eventId=id_evento,
             body={"extendedProperties": {"private": priv}},
+        ).execute()
+
+    def anonimizar(self, id_evento: str, titulo: str) -> None:
+        self.api.events().patch(
+            calendarId=self.calendar_id,
+            eventId=id_evento,
+            body={
+                "summary": titulo,
+                "description": DESCRICAO,
+                # No patch, null remove a propriedade.
+                "extendedProperties": {"private": {"telefone": None, "nome_cliente": None}},
+            },
         ).execute()
 
     def obter(self, id_evento: str) -> Agendamento | None:

@@ -23,7 +23,9 @@ class RepositorioMemoria:
     def __init__(self) -> None:
         self.conversas: dict[str, dict[str, Any]] = {}
         self.configuracao: ConfiguracaoSalao | None = None
-        self.processadas: set[str] = set()
+        self.processadas: dict[str, datetime] = {}
+        self.clientes_em: dict[str, datetime] = {}
+        self.pendentes: dict[str, dict[str, str]] = {}
         self.auditoria: list[dict[str, Any]] = []
         self.clientes: dict[str, str] = {}
         self.ultimas: dict[str, str] = {}
@@ -47,7 +49,7 @@ class RepositorioMemoria:
     def marcar_processada(self, id_mensagem: str) -> bool:
         if id_mensagem in self.processadas:
             return False
-        self.processadas.add(id_mensagem)
+        self.processadas[id_mensagem] = datetime.now(UTC)
         return True
 
     def registrar_auditoria(self, acao: str, dados: dict[str, Any]) -> None:
@@ -58,6 +60,7 @@ class RepositorioMemoria:
 
     def salvar_nome_cliente(self, telefone: str, nome: str) -> None:
         self.clientes[telefone] = nome
+        self.clientes_em[telefone] = datetime.now(UTC)
 
     def registrar_ultima_mensagem(self, contato: str, quando: str) -> None:
         self.ultimas[contato] = quando
@@ -93,3 +96,39 @@ class RepositorioMemoria:
 
     def concluir_lote(self, id_lote: str) -> None:
         self.lotes.pop(id_lote, None)
+
+    def guardar_midia_pendente(self, ref: dict[str, str]) -> None:
+        self.pendentes[ref["id"]] = dict(ref)
+
+    def midias_pendentes(self) -> list[dict[str, str]]:
+        return sorted(self.pendentes.values(), key=lambda r: r["em"])
+
+    def remover_midias_pendentes(self, ids: list[str]) -> None:
+        for i in ids:
+            self.pendentes.pop(i, None)
+
+    def contatos(self) -> dict[str, datetime]:
+        agora = datetime.now(UTC)
+        vistos = {tel: self.clientes_em.get(tel, agora) for tel in self.clientes}
+        for tel, d in self.conversas.items():
+            em = d.get("atualizada_em")
+            quando = datetime.fromisoformat(em) if em else agora
+            vistos[tel] = max(quando, vistos.get(tel, quando))
+        return vistos
+
+    def apagar_contato(self, telefone: str) -> None:
+        for registro in self.auditoria:
+            for campo in ("contato", "cliente"):
+                if registro.get(campo) == telefone:
+                    del registro[campo]
+        for colecao in (self.lotes, self.pendentes):
+            for i in [i for i, d in colecao.items() if d["contato"] == telefone]:
+                del colecao[i]
+        for d in self.conversas.values():
+            if d.get("procuracao_telefone") == telefone:
+                d["procuracao_telefone"] = d["procuracao_nome"] = None
+        for colecao in (self.filas, self.ultimas, self.clientes, self.clientes_em, self.conversas):
+            colecao.pop(telefone, None)
+
+    def limpar_processadas(self, antes_de: datetime) -> None:
+        self.processadas = {i: em for i, em in self.processadas.items() if em >= antes_de}

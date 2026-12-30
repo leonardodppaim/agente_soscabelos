@@ -10,6 +10,13 @@ A recepção do salão perde tempo respondendo no WhatsApp para marcar, remarcar
 
 Clientes marcam, remarcam e cancelam pelo WhatsApp a qualquer hora, e tudo cai direto na agenda do Google do salão.
 
+### Visão do produto (aprovada pelo Léo em 2026-12-29)
+
+O agente de agendamento passa a ser o **assistente do salão**: um só produto, um só agente e um só número de WhatsApp, com módulos que podem ser ligados ou desligados.
+
+- WhatsApp, para a cliente: marcar, encomendar e receber avisos
+- Painel, para o dono: cadastrar, acompanhar e dar baixa
+
 ### Tipo de aplicação
 
 API / backend, Automação, Web app
@@ -29,9 +36,10 @@ API / backend, Automação, Web app
 
 ### O que não é objetivo
 
-- Pagamentos online
-- Estoque e financeiro
-- Marketing e campanhas
+- Cobrar ou confirmar pagamentos automaticamente
+- Emitir nota fiscal, controlar caixa ou estoque (se for preciso, integrar um sistema pronto)
+- Campanhas em massa. O convite para retoque é individual e só para quem autorizou
+- Decidir desconto, prazo ou indicação de produto: isso é do dono
 
 ### Alternativas e concorrentes
 

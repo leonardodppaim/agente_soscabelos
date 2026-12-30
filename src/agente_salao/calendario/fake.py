@@ -51,6 +51,9 @@ class CalendarioFake:
     def atualizar(self, id_evento: str, propriedades: dict[str, Any]) -> None:
         self.eventos[id_evento] = replace(self.eventos[id_evento], **propriedades)
 
+    def anonimizar(self, id_evento: str, titulo: str) -> None:
+        self.atualizar(id_evento, {"titulo": titulo, "telefone": "", "nome_cliente": ""})
+
     def obter(self, id_evento: str) -> Agendamento | None:
         return self.eventos.get(id_evento)
 
