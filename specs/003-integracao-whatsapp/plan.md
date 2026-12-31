@@ -22,19 +22,19 @@
 
 `MensagemRecebida`: id, contato (telefone ou id de usuário), nome do perfil, texto, tipo, data, id da mídia.
 Em foto, vídeo e documento, o texto é a legenda. Em áudio, o texto fica vazio até a transcrição.
-Ids de mensagens já processadas guardados no Firestore (`mensagens_processadas`) para evitar duplicidade.
+Mensagens já recebidas ficam marcadas no Firestore (`mensagens_processadas`) por 30 dias, para evitar duplicidade. A chave é o sha256 do id, que pode conter "/"; o documento guarda o lote em que a mensagem entrou. A marca é gravada na mesma transação da mensagem (ver o [plano 012](../012-conversa-humanizada/plan.md)).
 
 ## Contratos
 
 - `GET /webhook/whatsapp`: verificação (`hub.mode`, `hub.verify_token`, `hub.challenge`)
-- `POST /webhook/whatsapp`: mensagens recebidas
+- `POST /webhook/whatsapp`: mensagens recebidas. Se alguma falhar, trata as outras e devolve 500; a Meta reenvia, e só o que faltou é tratado
 - Interface `CanalMensagens`: `enviar_texto(contato, texto)`, `enviar_modelo(contato, nome, parametros)`, `baixar_midia(media_id) -> bytes`
 - Interface `Transcritor`: `transcrever(audio) -> Transcricao | None` (texto e confiança; `None` quando falha). Implementações: Google, falsa (testes) e desligada (local: todo áudio passa para o dono)
 - No agente, antes de interpretar: áudio → baixa e transcreve → segue como texto; sem texto, transcrição ruim ou áudio não entendido → `passar_para_humano` com o motivo e a transcrição
 
 ## Estratégia de testes
 
-Unitários da assinatura e do parser do payload (com exemplos reais da documentação); teste do endpoint com `CanalFake`.
+Unitários da assinatura e do parser do payload (com exemplos reais da documentação); teste do endpoint com `CanalFake`. Reenvio da Meta depois de uma falha em `tests/test_reenvio.py`.
 Transcritor Google testado com `httpx.MockTransport`; fluxo do agente com `TranscritorFake`.
 
 ## Riscos
