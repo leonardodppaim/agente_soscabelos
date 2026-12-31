@@ -2,29 +2,33 @@ from __future__ import annotations
 
 import threading
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ..dominio import ConfiguracaoSalao, Conversa, Lote
-from . import COLECOES_DA_CLIENTE
+from . import COLECOES_DA_CLIENTE, chave_mensagem
+
+ATRASO_TOLERADO = timedelta(seconds=60)
 
 
-def juntar(atual: Lote | None, novo: Lote, vencido_antes_de: str) -> tuple[Lote, bool]:
-    """Regra única para memória e Firestore. As datas ISO estão sempre no mesmo fuso."""
+def juntar_lotes(atual: Lote | None, novo: Lote, agora: datetime) -> tuple[Lote, bool]:
+    """Regra única para memória e Firestore: o lote que vale e se é preciso agendá-lo.
+
+    Um lote que já devia ter sido respondido ficou para trás: é agendado de novo.
+    """
     if not atual or atual.estado != "aguardando":
         return novo, True
     atual.mensagens += novo.mensagens
-    if datetime.fromisoformat(atual.responder_em) < datetime.fromisoformat(vencido_antes_de):
-        atual.responder_em = novo.responder_em
-        return atual, True
-    return atual, False
+    if datetime.fromisoformat(atual.responder_em) < agora - ATRASO_TOLERADO:
+        atual.responder_em, atual.agendado = novo.responder_em, False
+    return atual, not atual.agendado
 
 
 class RepositorioMemoria:
     def __init__(self) -> None:
         self.conversas: dict[str, dict[str, Any]] = {}
         self.configuracao: ConfiguracaoSalao | None = None
-        self.processadas: dict[str, datetime] = {}
+        self.processadas: dict[str, tuple[str, datetime]] = {}  # chave -> lote e quando
         self.convites: dict[str, dict[str, Any]] = {}
         self.registros: dict[str, dict[str, dict[str, Any]]] = {}
         self.acessos: dict[str, tuple[str, datetime]] = {}
@@ -50,12 +54,6 @@ class RepositorioMemoria:
     def salvar_configuracao(self, config: ConfiguracaoSalao) -> None:
         self.configuracao = config
 
-    def marcar_processada(self, id_mensagem: str) -> bool:
-        if id_mensagem in self.processadas:
-            return False
-        self.processadas[id_mensagem] = datetime.now(UTC)
-        return True
-
     def registrar_auditoria(self, acao: str, dados: dict[str, Any]) -> None:
         self.auditoria.append({"acao": acao, "em": datetime.now(UTC).isoformat(), **dados})
 
@@ -72,13 +70,29 @@ class RepositorioMemoria:
     def obter_ultima_mensagem(self, contato: str) -> str | None:
         return self.ultimas.get(contato)
 
-    def juntar_ao_lote(self, novo: Lote, vencido_antes_de: str) -> tuple[Lote, bool]:
+    def receber(
+        self, id_mensagem: str, novo: Lote, agora: datetime, juntar: bool = True
+    ) -> tuple[Lote, bool] | None:
+        chave = chave_mensagem(id_mensagem) if id_mensagem else ""
         with self._trava:
-            atual = self.lotes.get(self.filas.get(novo.contato, ""))
-            lote, agendar = juntar(Lote.de_dict(atual) if atual else None, novo, vencido_antes_de)
-            self.lotes[lote.id] = deepcopy(lote.para_dict())
-            self.filas[lote.contato] = lote.id
+            if chave in self.processadas:
+                antigo = self.obter_lote(self.processadas[chave][0])
+                return (antigo, True) if antigo and not antigo.agendado else None
+            lote, agendar = novo, True
+            if juntar:
+                atual = self.obter_lote(self.filas.get(novo.contato, ""))
+                lote, agendar = juntar_lotes(atual, novo, agora)
+                self.filas[lote.contato] = lote.id
+            self.salvar_lote(lote)
+            self.ultimas[lote.contato] = agora.isoformat()
+            if chave:
+                self.processadas[chave] = (lote.id, datetime.now(UTC))
             return lote, agendar
+
+    def marcar_agendado(self, id_lote: str) -> None:
+        with self._trava:
+            if id_lote in self.lotes:
+                self.lotes[id_lote]["agendado"] = True
 
     def obter_lote(self, id_lote: str) -> Lote | None:
         d = self.lotes.get(id_lote)
@@ -146,7 +160,7 @@ class RepositorioMemoria:
             colecao.pop(telefone, None)
 
     def limpar_processadas(self, antes_de: datetime) -> None:
-        self.processadas = {i: em for i, em in self.processadas.items() if em >= antes_de}
+        self.processadas = {c: p for c, p in self.processadas.items() if p[1] >= antes_de}
 
     def guardar_acesso(self, chave: str, tipo: str, expira: datetime) -> None:
         self.acessos[chave] = (tipo, expira)

@@ -53,5 +53,6 @@ Importar agenda atual do salão (Google Calendar ou papel?) e lista de clientes,
 | Encomenda | Firestore (`encomendas`) | Preço da hora do pedido e situação: nova, comprada, chegou, entregue ou cancelada |
 | Conversa | Firestore | Estado da conversa, "atendida por humano", últimas mensagens |
 | Mensagens em espera | Firestore (`lotes`) | Apagadas assim que a resposta é enviada (spec 012) |
+| Mensagens recebidas | Firestore (`mensagens_processadas`) | Só o resumo (hash) do id e o lote em que entrou, por 30 dias: é o que descarta ou completa um reenvio da Meta |
 | Arquivos pendentes | Firestore (`midias_pendentes`) | Só a referência na Meta, até o dono escrever ou por 7 dias (spec 013) |
 | Log de auditoria | Firestore | Quem criou, mudou ou cancelou cada agendamento. Perde o telefone quando os dados da cliente são apagados (spec 014) |

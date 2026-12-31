@@ -121,15 +121,16 @@ def criar_app(dependencias: Dependencias | None = None) -> FastAPI:
             nivel = logging.ERROR if st["status"] == "failed" else logging.INFO
             rotulo = "Falha de entrega" if st["status"] == "failed" else "Status de entrega"
             log.log(nivel, "%s no WhatsApp: %s", rotulo, json.dumps(st, ensure_ascii=False))
-        processadas = 0
+        processadas = falhas = 0
         for msg in extrair_mensagens(payload):
-            if msg.id and not d.repo.marcar_processada(msg.id):
-                continue
             try:
-                d.atendente.receber(msg)
-                processadas += 1
-            except Exception:  # noqa: BLE001 - a Meta reenvia se não receber 200
+                processadas += d.atendente.receber(msg)
+            except Exception:  # noqa: BLE001 - trata as outras antes de pedir o reenvio
                 log.exception("Erro ao processar mensagem %s", msg.id)
+                falhas += 1
+        if falhas:
+            # O que deu certo já está marcado como recebido; do reenvio, só o resto conta.
+            raise HTTPException(status_code=500, detail="reenviar")
         return {"processadas": processadas}
 
     def checar_tarefa(token: str | None) -> Dependencias:

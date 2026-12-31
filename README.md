@@ -10,6 +10,7 @@ Este projeto segue Spec-Driven Development: a especificação é a fonte da verd
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest                      # testes de aceitação
+# com FIRESTORE_EMULATOR_HOST definido, tests/test_reenvio.py roda também no emulador
 ruff check src tests        # lint
 cp .env.exemplo .env        # adaptadores falsos para rodar local
 uvicorn agente_salao.app:app --reload

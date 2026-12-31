@@ -20,7 +20,6 @@ from .whatsapp import CanalMensagens
 
 log = logging.getLogger(__name__)
 VALIDADE_MIDIA = timedelta(days=7)  # depois disso a Meta apaga o arquivo recebido
-ATRASO_TOLERADO = timedelta(seconds=60)
 
 
 class FalhaNoEnvio(Exception):
@@ -78,15 +77,17 @@ class Atendente:
         self.trava = threading.RLock()  # uma resposta por vez: volume de um salão
 
     # ------------------------------------------------------------------ chegada
-    def receber(self, msg: MensagemRecebida) -> None:
+    def receber(self, msg: MensagemRecebida) -> bool:
+        """False se a mensagem é repetida e já foi tratada.
+
+        Se falhar, pode ser chamado de novo com a mesma mensagem: completa só o que faltou.
+        """
         agora = self.agente.relogio.agora()
         eh_dono = msg.contato == self.agente.config.telefone_dono
-        if eh_dono:
-            self.repo.registrar_ultima_mensagem(msg.contato, agora.isoformat())
         if msg.tipo in IGNORADOS and not (eh_dono and self.repo.midias_pendentes()):
-            return
-        if not eh_dono:
-            self.repo.registrar_ultima_mensagem(msg.contato, agora.isoformat())
+            if eh_dono:
+                self.repo.registrar_ultima_mensagem(msg.contato, agora.isoformat())
+            return True
         urgente = self.agente.urgente(msg)
         espera = 0 if urgente or not self.agendador else self._sortear(msg.contato)
         responder_em = agora + timedelta(seconds=espera)
@@ -96,29 +97,36 @@ class Atendente:
             responder_em=responder_em.isoformat(),
             mensagens=[asdict(msg)],
         )
-        if urgente or not self.agendador:
-            self.repo.salvar_lote(lote)
-        else:
-            lote, agendar = self.repo.juntar_ao_lote(lote, (agora - ATRASO_TOLERADO).isoformat())
-            if not agendar:
-                return
+        juntar = not urgente and self.agendador is not None
+        recebido = self.repo.receber(msg.id, lote, agora, juntar)
+        if not recebido:
+            return False
+        lote, agendar = recebido
+        if agendar:
+            self._agendar(lote, urgente)
+        return True
+
+    def _agendar(self, lote: Lote, urgente: bool) -> None:
         if not self.agendador:
             self.responder(lote.id, ultima=True)
             return
+        responder_em = datetime.fromisoformat(lote.responder_em)
         try:
             self.agendador.agendar("responder", lote.id, responder_em)
         except Exception:  # noqa: BLE001 - melhor responder sem espera do que não responder
             log.exception("Falha ao agendar a resposta; respondendo na hora")
-            self.responder(lote.id, ultima=True)
+            # Se também falhar, o erro sobe, e o reenvio da Meta agenda este mesmo lote.
+            self.responder(lote.id)
             return
+        self.repo.marcar_agendado(lote.id)
         if urgente:
             return
-        antes = self.cfg.digitando_segundos
-        if espera <= antes:
+        momento = responder_em - timedelta(seconds=self.cfg.digitando_segundos)
+        if momento <= self.agente.relogio.agora():
             self.digitando(lote.id)
             return
         try:
-            self.agendador.agendar("digitando", lote.id, responder_em - timedelta(seconds=antes))
+            self.agendador.agendar("digitando", lote.id, momento)
         except Exception:  # noqa: BLE001 - a resposta já está agendada
             log.exception('Falha ao agendar o "digitando..."')
 

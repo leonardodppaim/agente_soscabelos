@@ -11,7 +11,7 @@ from agente_salao.agente.agente import CHAMAR_PESSOA
 from agente_salao.app import Dependencias, criar_app
 from agente_salao.calendario.google import GoogleCalendario
 from agente_salao.configuracoes import Configuracoes
-from agente_salao.dominio import MensagemRecebida
+from agente_salao.dominio import Lote, MensagemRecebida
 from agente_salao.exclusao import apagar_antigos
 from agente_salao.whatsapp import extrair_mensagens
 from agente_salao.whatsapp.meta import ErroMidiaWhatsApp, MetaCloudAPI
@@ -310,12 +310,13 @@ def test_apagar_recusa_com_horario_futuro(amb):
 
 
 def test_registros_tecnicos_saem_em_30_dias(amb):
-    amb.repo.marcar_processada("w1")
+    agora = amb.relogio.agora()
+    amb.repo.receber("w1", Lote("a", CLIENTE, agora.isoformat()), agora)
     limpar(amb)
-    assert "w1" in amb.repo.processadas
+    assert len(amb.repo.processadas) == 1
     amb.relogio.momento += timedelta(days=60)
     limpar(amb)
-    assert "w1" not in amb.repo.processadas
+    assert amb.repo.processadas == {}
 
 
 def test_rota_da_limpeza_exige_token(amb):
