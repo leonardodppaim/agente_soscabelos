@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -19,10 +20,6 @@ class Repositorio(Protocol):
     def salvar_conversa(self, conversa: Conversa) -> None: ...
     def obter_configuracao(self) -> ConfiguracaoSalao | None: ...
     def salvar_configuracao(self, config: ConfiguracaoSalao) -> None: ...
-    def marcar_processada(self, id_mensagem: str) -> bool:
-        """Retorna False se a mensagem já tinha sido processada."""
-        ...
-
     def registrar_auditoria(self, acao: str, dados: dict[str, Any]) -> None: ...
     def obter_nome_cliente(self, telefone: str) -> str | None: ...
     def salvar_nome_cliente(self, telefone: str, nome: str) -> None: ...
@@ -74,12 +71,19 @@ class Repositorio(Protocol):
     # Espera antes de responder (spec 012)
     def registrar_ultima_mensagem(self, contato: str, quando: str) -> None: ...
     def obter_ultima_mensagem(self, contato: str) -> str | None: ...
-    def juntar_ao_lote(self, novo: Lote, vencido_antes_de: str) -> tuple[Lote, bool]:
-        """Junta as mensagens ao lote que o contato já tem esperando, ou guarda o novo.
+    def receber(
+        self, id_mensagem: str, novo: Lote, agora: datetime, juntar: bool = True
+    ) -> tuple[Lote, bool] | None:
+        """Guarda a mensagem, a hora dela e a marca de recebida em uma gravação só.
 
-        Devolve o lote e se é preciso agendar a resposta. Um lote que devia ter sido respondido
-        antes de `vencido_antes_de` ficou para trás: é agendado de novo.
+        Com `juntar`, a mensagem entra no lote que o contato já tem esperando. Devolve o lote e
+        se é preciso agendar a resposta, ou None se a mensagem é repetida e já foi tratada. Uma
+        repetida cujo lote ficou sem agendamento, por uma falha na primeira vez, devolve o lote.
         """
+        ...
+
+    def marcar_agendado(self, id_lote: str) -> None:
+        """Sem efeito se o lote já foi respondido e apagado."""
         ...
 
     def obter_lote(self, id_lote: str) -> Lote | None: ...
@@ -89,6 +93,11 @@ class Repositorio(Protocol):
 
     def salvar_lote(self, lote: Lote) -> None: ...
     def concluir_lote(self, id_lote: str) -> None: ...
+
+
+def chave_mensagem(id_mensagem: str) -> str:
+    """O id da Meta pode ter "/", que o Firestore não aceita em nome de documento."""
+    return hashlib.sha256(id_mensagem.encode()).hexdigest()
 
 
 def criar_repositorio(cfg: Configuracoes) -> Repositorio:

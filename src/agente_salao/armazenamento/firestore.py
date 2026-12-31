@@ -4,12 +4,12 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-from google.api_core.exceptions import AlreadyExists
+from google.api_core.exceptions import NotFound
 from google.cloud import firestore
 
 from ..dominio import ConfiguracaoSalao, Conversa, Lote
-from . import COLECOES_DA_CLIENTE
-from .memoria import juntar
+from . import COLECOES_DA_CLIENTE, chave_mensagem
+from .memoria import juntar_lotes
 
 
 class RepositorioFirestore:
@@ -30,15 +30,6 @@ class RepositorioFirestore:
     def salvar_configuracao(self, config: ConfiguracaoSalao) -> None:
         dados = config.model_dump(mode="json", exclude={"telefone_dono"})
         self.db.collection("configuracao").document("salao").set(dados)
-
-    def marcar_processada(self, id_mensagem: str) -> bool:
-        try:
-            self.db.collection("mensagens_processadas").document(id_mensagem).create(
-                {"em": firestore.SERVER_TIMESTAMP}
-            )
-            return True
-        except AlreadyExists:
-            return False
 
     def registrar_auditoria(self, acao: str, dados: dict[str, Any]) -> None:
         self.db.collection("auditoria").add(
@@ -64,19 +55,45 @@ class RepositorioFirestore:
     def _lote(self, id_lote: str) -> firestore.DocumentReference:
         return self.db.collection("lotes").document(id_lote)
 
-    def juntar_ao_lote(self, novo: Lote, vencido_antes_de: str) -> tuple[Lote, bool]:
+    def receber(
+        self, id_mensagem: str, novo: Lote, agora: datetime, juntar: bool = True
+    ) -> tuple[Lote, bool] | None:
+        marca = None
+        if id_mensagem:
+            chave = chave_mensagem(id_mensagem)
+            marca = self.db.collection("mensagens_processadas").document(chave)
         fila = self.db.collection("filas").document(novo.contato)
+        ultima = self.db.collection("ultimas_mensagens").document(novo.contato)
+
+        def ler_lote(transacao: firestore.Transaction, id_lote: str | None) -> Lote | None:
+            dados = self._lote(id_lote).get(transaction=transacao).to_dict() if id_lote else None
+            return Lote.de_dict(dados) if dados else None
 
         @firestore.transactional
-        def _juntar(transacao: firestore.Transaction) -> tuple[Lote, bool]:
-            id_atual = (fila.get(transaction=transacao).to_dict() or {}).get("lote")
-            dados = self._lote(id_atual).get(transaction=transacao).to_dict() if id_atual else None
-            lote, agendar = juntar(Lote.de_dict(dados) if dados else None, novo, vencido_antes_de)
+        def _receber(transacao: firestore.Transaction) -> tuple[Lote, bool] | None:
+            # O Firestore exige todas as leituras antes da primeira gravação.
+            recebida = marca.get(transaction=transacao).to_dict() if marca else None
+            if recebida:
+                antigo = ler_lote(transacao, recebida["lote"])
+                return (antigo, True) if antigo and not antigo.agendado else None
+            lote, agendar = novo, True
+            if juntar:
+                id_atual = (fila.get(transaction=transacao).to_dict() or {}).get("lote")
+                lote, agendar = juntar_lotes(ler_lote(transacao, id_atual), novo, agora)
+                transacao.set(fila, {"lote": lote.id})
             transacao.set(self._lote(lote.id), lote.para_dict())
-            transacao.set(fila, {"lote": lote.id})
+            transacao.set(ultima, {"em": agora.isoformat()})
+            if marca:
+                transacao.set(marca, {"lote": lote.id, "em": firestore.SERVER_TIMESTAMP})
             return lote, agendar
 
-        return _juntar(self.db.transaction())
+        return _receber(self.db.transaction())
+
+    def marcar_agendado(self, id_lote: str) -> None:
+        try:
+            self._lote(id_lote).update({"agendado": True})
+        except NotFound:
+            pass  # a tarefa foi mais rápida e já respondeu
 
     def obter_lote(self, id_lote: str) -> Lote | None:
         doc = self._lote(id_lote).get()

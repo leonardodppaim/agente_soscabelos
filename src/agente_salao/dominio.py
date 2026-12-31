@@ -211,6 +211,7 @@ class Lote:
     estado: str = "aguardando"  # aguardando | processando | enviando
     saidas: list[dict[str, Any]] = field(default_factory=list)  # respostas ainda não enviadas
     conversa_antes: dict[str, Any] | None = None  # para refazer se o serviço cair no meio
+    agendado: bool = False  # False: o reenvio da Meta ainda precisa agendar a resposta
 
     def para_dict(self) -> dict[str, Any]:
         return asdict(self)
