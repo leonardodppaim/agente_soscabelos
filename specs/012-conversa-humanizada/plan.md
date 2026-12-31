@@ -9,13 +9,14 @@
 
 ## Fluxo da espera (`espera.py`, `tarefas.py`)
 
-1. O webhook guarda a mensagem em um lote do contato (`lotes`, com o ponteiro em `filas`) e agenda no Cloud Tasks a resposta e, na espera longa, o "digitando..." 20 segundos antes. Na espera curta, o "digitando..." sai na hora
+1. O webhook guarda, em uma só transação, a mensagem em um lote do contato (`lotes`, com o ponteiro em `filas`), a hora dela e a marca de recebida. Depois agenda no Cloud Tasks a resposta e, na espera longa, o "digitando..." 20 segundos antes. Na espera curta, o "digitando..." sai na hora
 2. Mensagens que chegam antes da resposta entram no mesmo lote. Um lote atrasado mais de 60 segundos é agendado de novo
 3. `/tarefas/responder/{lote}` processa o lote, guarda as respostas nele e só então envia. Se um envio falhar, devolve 503 e o Cloud Tasks tenta de novo (5 vezes) só o que faltou
 4. Se o serviço cair durante o processamento, a tentativa seguinte recomeça da conversa guardada antes dele
 5. Na última tentativa com erro de processamento, a conversa passa para uma pessoa
 6. Comandos do dono e conversas com humano vão para a fila sem espera
 7. Se o agendamento falhar, ou com `AGENDADOR=desligado`, a resposta é na hora
+8. O lote guarda se já foi agendado (`agendado`). Se a gravação falhar, ou se o agendamento e a resposta na hora falharem, o webhook devolve 500 e o reenvio da Meta completa o que faltou. A repetição de uma mensagem já tratada é descartada
 
 ## Conversa (`agente.py`, `textos.py`, `interpretador.py`)
 
@@ -30,7 +31,7 @@
 
 ## Testes
 
-`tests/test_conversa_humanizada.py`, com agendador falso. As transações do Firestore foram conferidas à parte no emulador, com chegadas e respostas simultâneas.
+`tests/test_conversa_humanizada.py`, com agendador falso. As transações do Firestore foram conferidas à parte no emulador, com chegadas e respostas simultâneas. `tests/test_reenvio.py` cobre o reenvio da Meta e roda também no emulador, com `FIRESTORE_EMULATOR_HOST` definido.
 
 ## Riscos
 
